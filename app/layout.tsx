@@ -3,6 +3,8 @@ import type { Metadata, Viewport } from "next"
 import { Geist, Geist_Mono } from "next/font/google"
 import "./globals.css"
 import { PwaRegister } from "@/components/pwa-register"
+import { I18nProvider } from "@/components/i18n-provider"
+import { AuthGate } from "@/components/auth-gate"
 
 const _geist = Geist({ subsets: ["latin"] })
 const _geistMono = Geist_Mono({ subsets: ["latin"] })
@@ -50,9 +52,12 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="es">
+    <html lang="en" suppressHydrationWarning>
       <body className={`font-sans antialiased`}>
-        {children}
+        <I18nProvider>
+          <AuthGate />
+          {children}
+        </I18nProvider>
         <PwaRegister />
       </body>
     </html>

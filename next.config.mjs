@@ -1,7 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   typescript: {
-    ignoreBuildErrors: true,
+    // Type errors fail the build. `npx tsc --noEmit` is kept green in CI.
+    ignoreBuildErrors: false,
   },
   images: {
     unoptimized: true,

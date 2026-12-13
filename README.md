@@ -18,7 +18,11 @@ A modern, interactive web application for security research, penetration testing
 
 - **4-Tab Interface** — Google Dorks, Attack Payloads, Tools, and XSS Exploit Toolkit (structure unchanged)
 - **70+ Dork Categories** — Organized in 9 groups (incl. a new **AI / LLM** group) with filter buttons and keyword search
-- **56 Payload Categories** — classic + modern web, plus **AI/LLM, Agentic AI, MCP, Passkeys/WebAuthn, Cloud/Container, Supply Chain, HTTP/2-3 smuggling, DOM clobbering** and more
+- **66 Payload Categories** — classic + modern web, the **full OWASP Top 10 for LLM Applications 2026**, Agentic AI, MCP, a new **API Security** family (OWASP API Top 10), Passkeys/WebAuthn, Cloud/Container, Supply Chain, HTTP/2-3 smuggling, DOM clobbering and more
+- **Bilingual (EN/ES)** — English by default with a one-click Spanish toggle in the header; your choice is remembered per browser
+- **Favorites & search history** — star any dork or payload (permanent, order-independent IDs) and reuse recent searches; both are **private to your browser** and history can be disabled/cleared
+- **Technology filter & global search** — filter dorks/payloads by technology, and search across dorks, payloads and tools from the hero
+- **What's New + NEW/UPDATED badges** — global changelog and auto-expiring freshness badges (TTL-based), shared for all visitors
 - **Educational content** — new categories ship with a collapsible **🧪 Lab reproducible**, **🛡 Mitigación** and **📚 Referencias oficiales** per category (safe, fictitious-data labs in your own authorized environment)
 - **8 Integrated Tools** — Encoder/Decoder, Auto Decoder, Transformation Chain, Reverse Shell Generator, Hash Identifier/Cracker, JWT Editor, Subdomain Wordlist, **CSP Evaluator**, **Security Headers Analyzer**, **Payload Mutator / WAF bypass**
 - **Offline / PWA** — installable, works offline via a service worker (GitHub Pages friendly)
@@ -26,7 +30,9 @@ A modern, interactive web application for security research, penetration testing
 - **Attacker URL Input** — Type your server/Burp Collaborator URL once and it auto-replaces in all XSS payloads
 - **Payload Tags** — Each XSS exploit entry tagged as [Visual], [Destructive], [Stealth], [Persistent]
 - **Export & Copy** — Per-payload copy, Copy All, and Export `.txt` per category
-- **Global Search** — Keyword search across dorks and payloads independently
+- **Global Search** — One hero search box that indexes dorks, payloads and tools and jumps straight to the result (plus per-tab keyword search)
+- **Accessibility** — keyboard-navigable tabs (`role="tab"`, arrow keys), `aria-label`s on icon buttons, and `prefers-reduced-motion` support for hero animations
+- **Quality** — type-checked build (`ignoreBuildErrors: false`), unit tests with Vitest, and a CI gate that runs type-check + tests before deploy
 - **Domain Support** — Single or multiple domains with wildcard support
 - **Bulk Operations** — Open all dorks in new tabs for mass reconnaissance
 - **Responsive** — Works on desktop and mobile
@@ -64,6 +70,13 @@ A modern, interactive web application for security research, penetration testing
 ```bash
 pnpm build
 pnpm start
+```
+
+### Quality checks
+
+```bash
+pnpm typecheck   # tsc --noEmit (build also fails on type errors)
+pnpm test        # Vitest unit tests for the pure lib/ helpers
 ```
 
 ## Usage Guide

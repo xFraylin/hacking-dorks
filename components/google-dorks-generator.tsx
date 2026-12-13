@@ -5,9 +5,17 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Copy, Check, ExternalLink, Search, Sparkles, Shield, Zap, Target, Eye, Lock, AlertTriangle, Database, Code, FileText, Globe, Github, Linkedin, Video, Bug, Wrench, Download, Terminal, Key, Hash, List, ShoppingBag, Mail, Cloud } from "lucide-react"
+import { Copy, Check, ExternalLink, Search, Sparkles, Shield, Zap, Target, Eye, Lock, AlertTriangle, Database, Code, FileText, Globe, Github, Linkedin, Video, Bug, Wrench, Download, Terminal, Key, Hash, List, ShoppingBag, Mail, Cloud, Star, Filter, History, Trash2, X } from "lucide-react"
 import { sqlInjectionDorks, cctvDorks, lfiDorks, sensitiveDataDorks } from "@/components/dork-data/wordlist-categories"
 import { allPayloadCategories, xssExploitSections, type PayloadCategory } from "@/components/payload-data/attack-payloads"
+import { useI18n } from "@/components/i18n-provider"
+import { LanguageToggle } from "@/components/language-toggle"
+import { WhatsNew } from "@/components/whats-new"
+import { GlobalSearch, type GlobalSearchItem } from "@/components/global-search"
+import { loc, isNew, isUpdated, CONTENT_UPDATED, type LocalizedString } from "@/lib/i18n/types"
+import { PAYLOAD_DESC_EN, DORK_EN } from "@/lib/i18n/content"
+import { useFavorites, favKey } from "@/hooks/use-favorites"
+import { useSearchHistory } from "@/hooks/use-search-history"
 import { JwtEditor } from "@/components/jwt-editor"
 import { TransformationChain } from "@/components/transformation-chain"
 import { AutoDecodePanel } from "@/components/auto-decode-panel"
@@ -27,12 +35,16 @@ import { crackHash } from "@/lib/hash-cracker"
 const ACTIVE_TAB_LS_KEY = "hacking-dorks:active-tab"
 
 interface DorkCategory {
-  title: string
+  id?: string
+  title: LocalizedString
   dorks: string[]
   icon: React.ReactNode
-  description: string
+  description: LocalizedString
   color: string
   group: string
+  tech?: string[]
+  added?: string
+  updated?: string
 }
 
 const dorkCategories: DorkCategory[] = [
@@ -1879,7 +1891,6 @@ const dorkCategories: DorkCategory[] = [
     group: "Archivos"
   },
   {
-    title: "AI / LLM — Servicios Expuestos",
     dorks: [
       // Runtimes de LLM locales expuestos
       `intext:"Ollama is running"`,
@@ -1902,12 +1913,17 @@ const dorkCategories: DorkCategory[] = [
       `site:{domain} inurl:"/v1/.well-known/openid-configuration" intext:"vector"`,
     ],
     icon: <Sparkles className="h-4 w-4" />,
-    description: "Infraestructura de IA expuesta en 2026 — runtimes LLM (Ollama, text-generation-webui, Gradio), orquestadores (Flowise, n8n, LangServe), servidores MCP y vector DBs (Chroma, Weaviate, Qdrant) accesibles sin autenticación",
+    title: { en: "AI / LLM — Exposed Services", es: "AI / LLM — Servicios Expuestos" },
+    description: {
+      en: "Exposed AI infrastructure in 2026 — LLM runtimes (Ollama, text-generation-webui, Gradio), orchestrators (Flowise, n8n, LangServe), MCP servers and vector DBs (Chroma, Weaviate, Qdrant) reachable without authentication",
+      es: "Infraestructura de IA expuesta en 2026 — runtimes LLM (Ollama, text-generation-webui, Gradio), orquestadores (Flowise, n8n, LangServe), servidores MCP y vector DBs (Chroma, Weaviate, Qdrant) accesibles sin autenticación",
+    },
     color: "bg-violet-500/10 text-violet-400 border-violet-500/20",
-    group: "AI / LLM"
+    group: "AI / LLM",
+    tech: ["llm", "mcp"],
+    added: "2026-12-12",
   },
   {
-    title: "AI / LLM — Claves y Secretos",
     dorks: [
       `site:{domain} intext:"OPENAI_API_KEY" ext:env | ext:yml | ext:yaml | ext:json`,
       `site:{domain} intext:"ANTHROPIC_API_KEY"`,
@@ -1920,12 +1936,17 @@ const dorkCategories: DorkCategory[] = [
       `site:github.com "{domain}" "OPENAI_API_KEY"`,
     ],
     icon: <Key className="h-4 w-4" />,
-    description: "Claves y tokens de proveedores de IA (OpenAI, Anthropic, Hugging Face, Google, LangSmith) filtrados en archivos .env, configs y repos. Rota cualquier clave expuesta de inmediato",
+    title: { en: "AI / LLM — Keys & Secrets", es: "AI / LLM — Claves y Secretos" },
+    description: {
+      en: "AI provider keys and tokens (OpenAI, Anthropic, Hugging Face, Google, LangSmith) leaked in .env files, configs and repos. Rotate any exposed key immediately",
+      es: "Claves y tokens de proveedores de IA (OpenAI, Anthropic, Hugging Face, Google, LangSmith) filtrados en archivos .env, configs y repos. Rota cualquier clave expuesta de inmediato",
+    },
     color: "bg-amber-500/10 text-amber-400 border-amber-500/20",
-    group: "Credenciales"
+    group: "Credenciales",
+    tech: ["llm"],
+    added: "2026-12-12",
   },
   {
-    title: "Edge / VPN — Paneles Expuestos (KEV 2026)",
     dorks: [
       // Inventario defensivo: paneles de login de dispositivos edge muy explotados en 2026
       `inurl:"/vpn/index.html" intitle:"Citrix Gateway"`,
@@ -1940,9 +1961,15 @@ const dorkCategories: DorkCategory[] = [
       `site:{domain} inurl:"/remote/login" | inurl:"/sslvpn"`,
     ],
     icon: <Shield className="h-4 w-4" />,
-    description: "Detección/inventario de paneles VPN y edge (Citrix NetScaler, Ivanti, Fortinet, SonicWall, Cisco, Palo Alto, Check Point) — categoría dominante en el catálogo CISA KEV 2026. Objetivo: exposición y parcheo, NO explotación. Retira de Internet y aplica parches urgentes",
+    title: { en: "Edge / VPN — Exposed Panels (KEV 2026)", es: "Edge / VPN — Paneles Expuestos (KEV 2026)" },
+    description: {
+      en: "Detection/inventory of VPN and edge panels (Citrix NetScaler, Ivanti, Fortinet, SonicWall, Cisco, Palo Alto, Check Point) — the dominant category in the CISA KEV 2026 catalog. Goal: exposure and patching, NOT exploitation. Remove from the Internet and apply urgent patches",
+      es: "Detección/inventario de paneles VPN y edge (Citrix NetScaler, Ivanti, Fortinet, SonicWall, Cisco, Palo Alto, Check Point) — categoría dominante en el catálogo CISA KEV 2026. Objetivo: exposición y parcheo, NO explotación. Retira de Internet y aplica parches urgentes",
+    },
     color: "bg-red-500/10 text-red-400 border-red-500/20",
-    group: "CVE / Exploits"
+    group: "CVE / Exploits",
+    tech: ["edge"],
+    added: "2026-12-12",
   },
 ]
 
@@ -2703,6 +2730,55 @@ export function GoogleDorksGenerator() {
     return host ? payload.replace(/ATTACKER\.com/g, host) : payload
   }
 
+  // ── i18n, favorites, history (private per browser), filters ──────────────
+  const { lang, t } = useI18n()
+  const fav = useFavorites()
+  const dorkHistory = useSearchHistory("dorks")
+  const payloadHistory = useSearchHistory("payloads")
+  const [dorkTech, setDorkTech] = useState<string>("all")
+  const [payloadTech, setPayloadTech] = useState<string>("all")
+  const [dorkFavOnly, setDorkFavOnly] = useState(false)
+  const [payloadFavOnly, setPayloadFavOnly] = useState(false)
+  const [showWhatsNew, setShowWhatsNew] = useState(false)
+
+  const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")
+  // Resolve localized prose. Legacy prose (plain string) uses the EN maps; new
+  // content is authored bilingually. ES keeps the authored Spanish text.
+  const payTitle = (c: PayloadCategory) => loc(c.title, lang)
+  const payDesc = (c: PayloadCategory) => {
+    if (typeof c.description !== "string") return loc(c.description, lang)
+    const key = typeof c.title === "string" ? c.title : loc(c.title, "es")
+    return lang === "en" ? (PAYLOAD_DESC_EN[key] ?? c.description) : c.description
+  }
+  const dorkTitle = (c: DorkCategory) => {
+    if (typeof c.title !== "string") return loc(c.title, lang)
+    return lang === "en" ? (DORK_EN[c.title]?.title ?? c.title) : c.title
+  }
+  const dorkDesc = (c: DorkCategory) => {
+    if (typeof c.description !== "string") return loc(c.description, lang)
+    const key = typeof c.title === "string" ? c.title : loc(c.title, "es")
+    return lang === "en" ? (DORK_EN[key]?.description ?? c.description) : c.description
+  }
+  const payCatId = (c: PayloadCategory) => c.id ?? slugify(typeof c.title === "string" ? c.title : loc(c.title, "en"))
+  const dorkCatId = (c: DorkCategory) => c.id ?? slugify(typeof c.title === "string" ? c.title : loc(c.title, "en"))
+
+  const payloadTechs = Array.from(new Set(allPayloadCategories.flatMap((c) => c.tech ?? []))).sort()
+  const dorkTechs = Array.from(new Set(dorkCategories.flatMap((c) => c.tech ?? []))).sort()
+
+  // Global search index (built from content; private state never indexed).
+  const globalIndex: GlobalSearchItem[] = [
+    ...dorkCategories.map((c) => ({ id: `d-${dorkCatId(c)}`, label: dorkTitle(c), sub: dorkDesc(c), group: t("tab.dorks"), tab: "dorks" as const, search: dorkTitle(c) })),
+    ...allPayloadCategories.map((c) => ({ id: `p-${payCatId(c)}`, label: payTitle(c), sub: payDesc(c), group: t("tab.payloads"), tab: "payloads" as const, search: payTitle(c) })),
+    ...["Encoder / Decoder", "JWT Editor", "Reverse Shell", "Hash Identifier", "Hash Cracker", "Subdomain Wordlist", "CSP Evaluator", "Security Headers Analyzer", "Payload Mutator"].map((name, i) => ({ id: `t-${i}`, label: name, group: t("tab.tools"), tab: "tools" as const })),
+  ]
+
+  const handleGlobalGo = (item: GlobalSearchItem) => {
+    setActiveTab(item.tab)
+    if (item.tab === "dorks" && item.search) { setDorkFilter("all"); setDorkTech("all"); setDorkFavOnly(false); setDorkSearch(item.search) }
+    if (item.tab === "payloads" && item.search) { setPayloadFilter("all"); setPayloadTech("all"); setPayloadFavOnly(false); setPayloadSearch(item.search) }
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" })
+  }
+
   const dorkGroups = ["all", "Recon", "Web Vulns", "AI / LLM", "Credenciales", "Archivos", "Infraestructura", "Cloud", "CMS", "OSINT", "CVE / Exploits"]
 
   const replaceDomain = (dork: string, inputDomain: string) => {
@@ -2978,12 +3054,12 @@ export function GoogleDorksGenerator() {
   }
 
   // ── Export payload category as .txt ───────────────────────────────────────
-  const exportPayloads = (category: { title: string; payloads: string[] }) => {
-    const blob = new Blob([category.payloads.join("\n")], { type: "text/plain" })
+  const exportLines = (title: string, lines: string[]) => {
+    const blob = new Blob([lines.join("\n")], { type: "text/plain" })
     const url = URL.createObjectURL(blob)
     const a = document.createElement("a")
     a.href = url
-    a.download = `${category.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.txt`
+    a.download = `${(title || "export").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}.txt`
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -2997,13 +3073,28 @@ export function GoogleDorksGenerator() {
         <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl animate-pulse delay-500"></div>
       </div>
 
+      <WhatsNew open={showWhatsNew} onClose={() => setShowWhatsNew(false)} />
       <div className="relative z-10 max-w-7xl mx-auto px-4 py-16">
+        {/* Top utility bar: What's New (global) · content date · language */}
+        <div className="flex items-center justify-between gap-3 mb-8">
+          <button
+            onClick={() => setShowWhatsNew(true)}
+            className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-white/10 border border-white/20 text-white hover:bg-white/20 transition-all"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-cyan-400" /> {t("common.whatsNew")}
+          </button>
+          <div className="flex items-center gap-3">
+            <span className="hidden sm:inline text-[11px] text-gray-500">{t("common.contentUpdated")}: {CONTENT_UPDATED}</span>
+            <LanguageToggle />
+          </div>
+        </div>
+
         {/* Hero Section */}
         <div className="text-center mb-20">
           <div className="inline-flex items-center gap-3 px-6 py-3 bg-white/10 backdrop-blur-md border border-white/20 rounded-full mb-8 shadow-lg">
-            <Sparkles className="h-5 w-5 text-cyan-400 animate-spin" />
-            <span className="text-sm font-semibold text-white">Advanced Security Research Tool</span>
-            <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
+            <Sparkles className="h-5 w-5 text-cyan-400 animate-spin motion-reduce:animate-none" />
+            <span className="text-sm font-semibold text-white">{t("hero.badge")}</span>
+            <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse motion-reduce:animate-none"></div>
           </div>
 
           <h1 className="text-6xl md:text-8xl font-black bg-gradient-to-r from-cyan-400 via-purple-400 to-pink-400 bg-clip-text text-transparent mb-6 leading-tight">
@@ -3055,10 +3146,31 @@ export function GoogleDorksGenerator() {
             </div>
           </div>
 
+          {/* Global search (across dorks, payloads, tools) */}
+          <GlobalSearch
+            items={globalIndex}
+            placeholder={t("search.global")}
+            noResults={t("globalSearch.noResults")}
+            onGo={handleGlobalGo}
+          />
+
           {/* Tab selector */}
           <div className="flex justify-center mb-10">
-            <div className="inline-flex bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-1 gap-1">
+            <div
+              role="tablist"
+              aria-label="Sections"
+              onKeyDown={(e) => {
+                const order = ["dorks", "payloads", "tools", "xss-exploit"] as const
+                const i = order.indexOf(activeTab)
+                if (e.key === "ArrowRight") { e.preventDefault(); setActiveTab(order[(i + 1) % order.length]) }
+                if (e.key === "ArrowLeft") { e.preventDefault(); setActiveTab(order[(i - 1 + order.length) % order.length]) }
+              }}
+              className="inline-flex bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-1 gap-1"
+            >
               <button
+                role="tab"
+                aria-selected={activeTab === "dorks"}
+                tabIndex={activeTab === "dorks" ? 0 : -1}
                 onClick={() => setActiveTab("dorks")}
                 className={`flex items-center gap-2 px-6 py-3 rounded-xl font-semibold text-sm transition-all ${
                   activeTab === "dorks"
@@ -3067,9 +3179,12 @@ export function GoogleDorksGenerator() {
                 }`}
               >
                 <Search className="h-4 w-4" />
-                Google Dorks
+                {t("tab.dorks")}
               </button>
               <button
+                role="tab"
+                aria-selected={activeTab === "payloads"}
+                tabIndex={activeTab === "payloads" ? 0 : -1}
                 onClick={() => setActiveTab("payloads")}
                 className={`flex items-center gap-2 px-6 py-3 rounded-xl font-semibold text-sm transition-all ${
                   activeTab === "payloads"
@@ -3078,9 +3193,12 @@ export function GoogleDorksGenerator() {
                 }`}
               >
                 <Bug className="h-4 w-4" />
-                Payloads
+                {t("tab.payloads")}
               </button>
               <button
+                role="tab"
+                aria-selected={activeTab === "tools"}
+                tabIndex={activeTab === "tools" ? 0 : -1}
                 onClick={() => setActiveTab("tools")}
                 className={`flex items-center gap-2 px-6 py-3 rounded-xl font-semibold text-sm transition-all ${
                   activeTab === "tools"
@@ -3089,9 +3207,12 @@ export function GoogleDorksGenerator() {
                 }`}
               >
                 <Wrench className="h-4 w-4" />
-                Tools
+                {t("tab.tools")}
               </button>
               <button
+                role="tab"
+                aria-selected={activeTab === "xss-exploit"}
+                tabIndex={activeTab === "xss-exploit" ? 0 : -1}
                 onClick={() => setActiveTab("xss-exploit")}
                 className={`flex items-center gap-2 px-6 py-3 rounded-xl font-semibold text-sm transition-all ${
                   activeTab === "xss-exploit"
@@ -3100,7 +3221,7 @@ export function GoogleDorksGenerator() {
                 }`}
               >
                 <Zap className="h-4 w-4" />
-                XSS Exploit
+                {t("tab.xss")}
               </button>
             </div>
           </div>
@@ -3250,7 +3371,7 @@ export function GoogleDorksGenerator() {
               )}
 
               <p className="text-gray-400 mb-6 text-sm text-center">
-                Enter single or multiple domains separated by commas • Supports wildcards and subdomains
+                {t("dorks.hint")}
               </p>
               {/* Filtros de categoría */}
               <div className="flex flex-wrap justify-center gap-2 mb-4">
@@ -3268,7 +3389,7 @@ export function GoogleDorksGenerator() {
                           : "bg-white/5 text-gray-400 border-white/10 hover:text-white hover:border-white/20"
                       }`}
                     >
-                      {g === "all" ? "All" : g}
+                      {g === "all" ? t("common.all") : g}
                       <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${dorkFilter === g ? "bg-white/20" : "bg-white/10"}`}>
                         {count}
                       </span>
@@ -3281,11 +3402,47 @@ export function GoogleDorksGenerator() {
                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
                 <input
                   type="text"
-                  placeholder="Buscar en dorks..."
+                  placeholder={t("search.dorks")}
                   value={dorkSearch}
                   onChange={(e) => setDorkSearch(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") dorkHistory.record(dorkSearch) }}
                   className="w-full pl-11 pr-4 py-3 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder-gray-500 focus:outline-none focus:border-cyan-400/50 focus:bg-white/10 transition-all"
                 />
+              </div>
+              {/* Favoritos · tecnología · historial (privado por navegador) */}
+              <div className="flex flex-wrap items-center justify-center gap-2 mt-3">
+                <button
+                  onClick={() => setDorkFavOnly((v) => !v)}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${dorkFavOnly ? "bg-yellow-500/20 text-yellow-300 border-yellow-500/40" : "bg-white/5 text-gray-400 border-white/10 hover:text-white hover:border-white/20"}`}
+                >
+                  <Star className={`h-3.5 w-3.5 ${dorkFavOnly ? "fill-yellow-400 text-yellow-400" : ""}`} /> {t("common.favorites")}
+                </button>
+                {dorkTechs.length > 0 && (
+                  <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border bg-white/5 text-gray-300 border-white/10">
+                    <Filter className="h-3.5 w-3.5" />
+                    <select value={dorkTech} onChange={(e) => setDorkTech(e.target.value)} aria-label={t("common.tech")} className="bg-transparent focus:outline-none cursor-pointer [&>option]:bg-slate-900">
+                      <option value="all">{t("common.tech")}: {t("common.all")}</option>
+                      {dorkTechs.map((tech) => <option key={tech} value={tech}>{tech}</option>)}
+                    </select>
+                  </div>
+                )}
+                {dorkHistory.enabled && dorkHistory.items.slice(0, 6).map((h) => (
+                  <button key={h} onClick={() => setDorkSearch(h)} className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] bg-white/5 text-gray-400 border border-white/10 hover:text-white hover:border-white/20 transition-all">
+                    <History className="h-3 w-3" /> {h}
+                  </button>
+                ))}
+                <button
+                  onClick={() => dorkHistory.setEnabled(!dorkHistory.enabled)}
+                  title={dorkHistory.enabled ? t("search.disableHistory") : t("search.historyOff")}
+                  className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] border transition-all ${dorkHistory.enabled ? "bg-white/5 text-gray-400 border-white/10 hover:text-white" : "bg-gray-500/10 text-gray-500 border-white/5 line-through"}`}
+                >
+                  <History className="h-3 w-3" /> {t("search.history")}
+                </button>
+                {dorkHistory.items.length > 0 && (
+                  <button onClick={dorkHistory.clear} title={t("search.clearHistory")} aria-label={t("search.clearHistory")} className="flex items-center justify-center h-6 w-6 rounded-full text-gray-400 hover:text-red-400 hover:bg-white/10 transition-all">
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -3294,7 +3451,7 @@ export function GoogleDorksGenerator() {
           {activeTab === "payloads" && (
             <div className="max-w-3xl mx-auto mb-12 space-y-4">
               <div className="flex flex-wrap justify-center gap-2">
-                {["all", "AI / LLM", "Agentic AI", "MCP", "Passkeys / WebAuthn", "Cloud / Container", "Supply Chain", "SQL Injection", "NoSQL Injection", "XSS", "RCE", "SSTI", "LFI / Traversal", "XXE", "SSRF", "Open Redirect", "CRLF", "HTTP Smuggling", "Log4Shell", "GraphQL", "Prototype Pollution", "Host Header", "JWT", "File Upload", "Deserialization", "CORS", "OAuth", "WebSocket", "Race Condition", "LDAP Injection", "XPath Injection", "Email Injection", "HPP", "Cache Poisoning", "SQL Truncation"].map((f) => (
+                {["all", "AI / LLM", "Agentic AI", "MCP", "API Security", "Passkeys / WebAuthn", "Cloud / Container", "Supply Chain", "SQL Injection", "NoSQL Injection", "XSS", "RCE", "SSTI", "LFI / Traversal", "XXE", "SSRF", "Open Redirect", "CRLF", "HTTP Smuggling", "Log4Shell", "GraphQL", "Prototype Pollution", "Host Header", "JWT", "File Upload", "Deserialization", "CORS", "OAuth", "WebSocket", "Race Condition", "LDAP Injection", "XPath Injection", "Email Injection", "HPP", "Cache Poisoning", "SQL Truncation"].map((f) => (
                   <button
                     key={f}
                     onClick={() => setPayloadFilter(f)}
@@ -3304,7 +3461,7 @@ export function GoogleDorksGenerator() {
                         : "bg-white/5 text-gray-400 border-white/10 hover:text-white hover:border-white/20"
                     }`}
                   >
-                    {f === "all" ? "All" : f}
+                    {f === "all" ? t("common.all") : f}
                   </button>
                 ))}
               </div>
@@ -3313,11 +3470,47 @@ export function GoogleDorksGenerator() {
                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
                 <input
                   type="text"
-                  placeholder="Buscar payload..."
+                  placeholder={t("search.payloads")}
                   value={payloadSearch}
                   onChange={(e) => setPayloadSearch(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") payloadHistory.record(payloadSearch) }}
                   className="w-full pl-11 pr-4 py-3 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder-gray-500 focus:outline-none focus:border-pink-400/50 focus:bg-white/10 transition-all"
                 />
+              </div>
+              {/* Favoritos · tecnología · historial (privado por navegador) */}
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <button
+                  onClick={() => setPayloadFavOnly((v) => !v)}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${payloadFavOnly ? "bg-yellow-500/20 text-yellow-300 border-yellow-500/40" : "bg-white/5 text-gray-400 border-white/10 hover:text-white hover:border-white/20"}`}
+                >
+                  <Star className={`h-3.5 w-3.5 ${payloadFavOnly ? "fill-yellow-400 text-yellow-400" : ""}`} /> {t("common.favorites")}
+                </button>
+                {payloadTechs.length > 0 && (
+                  <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border bg-white/5 text-gray-300 border-white/10">
+                    <Filter className="h-3.5 w-3.5" />
+                    <select value={payloadTech} onChange={(e) => setPayloadTech(e.target.value)} aria-label={t("common.tech")} className="bg-transparent focus:outline-none cursor-pointer [&>option]:bg-slate-900">
+                      <option value="all">{t("common.tech")}: {t("common.all")}</option>
+                      {payloadTechs.map((tech) => <option key={tech} value={tech}>{tech}</option>)}
+                    </select>
+                  </div>
+                )}
+                {payloadHistory.enabled && payloadHistory.items.slice(0, 6).map((h) => (
+                  <button key={h} onClick={() => setPayloadSearch(h)} className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] bg-white/5 text-gray-400 border border-white/10 hover:text-white hover:border-white/20 transition-all">
+                    <History className="h-3 w-3" /> {h}
+                  </button>
+                ))}
+                <button
+                  onClick={() => payloadHistory.setEnabled(!payloadHistory.enabled)}
+                  title={payloadHistory.enabled ? t("search.disableHistory") : t("search.historyOff")}
+                  className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] border transition-all ${payloadHistory.enabled ? "bg-white/5 text-gray-400 border-white/10 hover:text-white" : "bg-gray-500/10 text-gray-500 border-white/5 line-through"}`}
+                >
+                  <History className="h-3 w-3" /> {t("search.history")}
+                </button>
+                {payloadHistory.items.length > 0 && (
+                  <button onClick={payloadHistory.clear} title={t("search.clearHistory")} aria-label={t("search.clearHistory")} className="flex items-center justify-center h-6 w-6 rounded-full text-gray-400 hover:text-red-400 hover:bg-white/10 transition-all">
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -3328,12 +3521,20 @@ export function GoogleDorksGenerator() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 items-start">
             {dorkCategories
               .filter((c) => dorkFilter === "all" || c.group === dorkFilter)
+              .filter((c) => dorkTech === "all" || (c.tech ?? []).includes(dorkTech))
               .filter((c) => {
                 if (!dorkSearch.trim()) return true
                 const q = dorkSearch.toLowerCase()
-                return c.title.toLowerCase().includes(q) || c.description.toLowerCase().includes(q) || c.dorks.some(d => d.toLowerCase().includes(q))
+                return dorkTitle(c).toLowerCase().includes(q) || dorkDesc(c).toLowerCase().includes(q) || c.dorks.some(d => d.toLowerCase().includes(q))
               })
-              .map((category, categoryIndex) => (
+              .map((category, categoryIndex) => {
+                const catId = dorkCatId(category)
+                const visibleDorks = dorkFavOnly ? category.dorks.filter(d => fav.isFav(favKey("dk", catId, d))) : category.dorks
+                if (dorkFavOnly && visibleDorks.length === 0) return null
+                const badgeNew = isNew(category.added)
+                const badgeUpd = isUpdated(category.updated, category.added)
+                const copyAllKey = `dorks-all-${categoryIndex}`
+                return (
               <Card
                 key={categoryIndex}
                 className="group bg-white/5 backdrop-blur-md border border-white/10 hover:border-white/20 transition-all duration-300 hover:shadow-2xl hover:shadow-purple-500/10"
@@ -3344,24 +3545,38 @@ export function GoogleDorksGenerator() {
                       {category.icon}
                       <span className="text-xs font-semibold">{category.group}</span>
                     </div>
-                    <Badge variant="secondary" className="bg-white/10 text-white border-white/20">
-                      {category.dorks.length}
-                    </Badge>
+                    <div className="flex items-center gap-1.5">
+                      {badgeNew && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-green-500/20 text-green-300 border border-green-500/30">{t("common.new")}</span>}
+                      {badgeUpd && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">{t("common.updated")}</span>}
+                      <Badge variant="secondary" className="bg-white/10 text-white border-white/20">
+                        {category.dorks.length}
+                      </Badge>
+                      <Button size="icon" variant="ghost" title={t("common.copyAll")} className="h-7 w-7 hover:bg-white/20 rounded-lg"
+                        onClick={() => copyDork(category.dorks.map(d => replaceDomain(d, domain)).join("\n"), copyAllKey)}>
+                        {copiedIndex === copyAllKey ? <Check className="h-3.5 w-3.5 text-green-400" /> : <Copy className="h-3.5 w-3.5 text-gray-400" />}
+                      </Button>
+                      <Button size="icon" variant="ghost" title={t("common.export")} className="h-7 w-7 hover:bg-white/20 rounded-lg"
+                        onClick={() => exportLines(dorkTitle(category), category.dorks.map(d => replaceDomain(d, domain)))}>
+                        <Download className="h-3.5 w-3.5 text-gray-400" />
+                      </Button>
+                    </div>
                   </div>
                   <CardTitle className="text-white text-lg font-bold mb-2">
-                    {category.title}
+                    {dorkTitle(category)}
                   </CardTitle>
                   <p className="text-gray-400 text-sm leading-relaxed">
-                    {category.description}
+                    {dorkDesc(category)}
                   </p>
                 </CardHeader>
 
                 <CardContent className="space-y-3">
                   <div className="space-y-2">
-                    {category.dorks.map((dork, dorkIndex) => {
+                    {visibleDorks.map((dork, dorkIndex) => {
                       const processedDork = replaceDomain(dork, domain)
-                      const uniqueKey = `${categoryIndex}-${dorkIndex}`
+                      const uniqueKey = `dk-${categoryIndex}-${dorkIndex}`
                       const isCopied = copiedIndex === uniqueKey
+                      const favId = favKey("dk", catId, dork)
+                      const favored = fav.isFav(favId)
 
                       return (
                         <div key={dorkIndex} className="group/dork relative">
@@ -3369,29 +3584,39 @@ export function GoogleDorksGenerator() {
                             href={generateGoogleSearchUrl(processedDork)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="block p-3 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 rounded-lg text-sm font-mono text-gray-300 hover:text-white transition-colors break-all"
+                            className="block p-3 pr-16 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 rounded-lg text-sm font-mono text-gray-300 hover:text-white transition-colors break-all"
                           >
                             {processedDork}
                           </a>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="absolute top-2 right-2 h-8 w-8 opacity-0 group-hover/dork:opacity-100 transition-all hover:bg-white/20 rounded-lg"
-                            onClick={() => copyDork(processedDork, uniqueKey)}
-                          >
-                            {isCopied ? (
-                              <Check className="h-4 w-4 text-green-400" />
-                            ) : (
-                              <Copy className="h-4 w-4 text-gray-400" />
-                            )}
-                          </Button>
+                          <div className="absolute top-2 right-2 flex gap-0.5">
+                            <button
+                              aria-label="favorite"
+                              onClick={() => fav.toggle(favId)}
+                              className={`h-8 w-8 flex items-center justify-center rounded-lg hover:bg-white/20 transition-all ${favored ? "opacity-100" : "opacity-0 group-hover/dork:opacity-100"}`}
+                            >
+                              <Star className={`h-4 w-4 ${favored ? "fill-yellow-400 text-yellow-400" : "text-gray-400"}`} />
+                            </button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-8 w-8 opacity-0 group-hover/dork:opacity-100 transition-all hover:bg-white/20 rounded-lg"
+                              onClick={() => copyDork(processedDork, uniqueKey)}
+                            >
+                              {isCopied ? (
+                                <Check className="h-4 w-4 text-green-400" />
+                              ) : (
+                                <Copy className="h-4 w-4 text-gray-400" />
+                              )}
+                            </Button>
+                          </div>
                         </div>
                       )
                     })}
                   </div>
                 </CardContent>
               </Card>
-            ))}
+                )
+              })}
           </div>
         )}
 
@@ -3400,12 +3625,18 @@ export function GoogleDorksGenerator() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 items-start">
             {allPayloadCategories
               .filter((cat) => payloadFilter === "all" || cat.tag === payloadFilter)
+              .filter((cat) => payloadTech === "all" || (cat.tech ?? []).includes(payloadTech))
               .filter((cat) => {
                 if (!payloadSearch.trim()) return true
                 const q = payloadSearch.toLowerCase()
-                return cat.title.toLowerCase().includes(q) || cat.tag.toLowerCase().includes(q) || cat.payloads.some(p => p.toLowerCase().includes(q))
+                return payTitle(cat).toLowerCase().includes(q) || payDesc(cat).toLowerCase().includes(q) || cat.tag.toLowerCase().includes(q) || cat.payloads.some(p => p.toLowerCase().includes(q))
               })
               .map((category: PayloadCategory, categoryIndex: number) => {
+                const catId = payCatId(category)
+                const visiblePayloads = payloadFavOnly ? category.payloads.filter(p => fav.isFav(favKey("pl", catId, p))) : category.payloads
+                if (payloadFavOnly && visiblePayloads.length === 0) return null
+                const badgeNew = isNew(category.added)
+                const badgeUpd = isUpdated(category.updated, category.added)
                 const copyAllKey = `payloads-all-${categoryIndex}`
                 const isCopyAllDone = copiedIndex === copyAllKey
                 return (
@@ -3420,13 +3651,15 @@ export function GoogleDorksGenerator() {
                           <span className="text-xs font-semibold">{category.tag}</span>
                         </div>
                         <div className="flex items-center gap-1.5">
+                          {badgeNew && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-green-500/20 text-green-300 border border-green-500/30">{t("common.new")}</span>}
+                          {badgeUpd && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">{t("common.updated")}</span>}
                           <Badge variant="secondary" className="bg-white/10 text-white border-white/20">
                             {category.payloads.length}
                           </Badge>
                           <Button
                             size="icon"
                             variant="ghost"
-                            title="Copy all"
+                            title={t("common.copyAll")}
                             className="h-7 w-7 hover:bg-white/20 rounded-lg"
                             onClick={() => copyDork(category.payloads.join("\n"), copyAllKey)}
                           >
@@ -3439,44 +3672,55 @@ export function GoogleDorksGenerator() {
                           <Button
                             size="icon"
                             variant="ghost"
-                            title="Export .txt"
+                            title={t("common.export")}
                             className="h-7 w-7 hover:bg-white/20 rounded-lg"
-                            onClick={() => exportPayloads(category)}
+                            onClick={() => exportLines(payTitle(category), category.payloads)}
                           >
                             <Download className="h-3.5 w-3.5 text-gray-400" />
                           </Button>
                         </div>
                       </div>
                       <CardTitle className="text-white text-lg font-bold mb-2">
-                        {category.title}
+                        {payTitle(category)}
                       </CardTitle>
                       <p className="text-gray-400 text-sm leading-relaxed">
-                        {category.description}
+                        {payDesc(category)}
                       </p>
                     </CardHeader>
 
                     <CardContent className="space-y-3">
                       <div className="space-y-2">
-                        {category.payloads.map((payload: string, payloadIndex: number) => {
+                        {visiblePayloads.map((payload: string, payloadIndex: number) => {
                           const uniqueKey = `payload-${categoryIndex}-${payloadIndex}`
                           const isCopied = copiedIndex === uniqueKey
+                          const favId = favKey("pl", catId, payload)
+                          const favored = fav.isFav(favId)
                           return (
                             <div key={payloadIndex} className="group/payload relative">
-                              <pre className="block p-3 bg-white/5 border border-white/10 rounded-lg text-xs font-mono text-gray-300 break-all whitespace-pre-wrap leading-relaxed pr-10">
+                              <pre className="block p-3 bg-white/5 border border-white/10 rounded-lg text-xs font-mono text-gray-300 break-all whitespace-pre-wrap leading-relaxed pr-16">
                                 {payload}
                               </pre>
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                className="absolute top-2 right-2 h-7 w-7 opacity-0 group-hover/payload:opacity-100 transition-all hover:bg-white/20 rounded-lg"
-                                onClick={() => copyDork(payload, uniqueKey)}
-                              >
-                                {isCopied ? (
-                                  <Check className="h-3.5 w-3.5 text-green-400" />
-                                ) : (
-                                  <Copy className="h-3.5 w-3.5 text-gray-400" />
-                                )}
-                              </Button>
+                              <div className="absolute top-2 right-2 flex gap-0.5">
+                                <button
+                                  aria-label="favorite"
+                                  onClick={() => fav.toggle(favId)}
+                                  className={`h-7 w-7 flex items-center justify-center rounded-lg hover:bg-white/20 transition-all ${favored ? "opacity-100" : "opacity-0 group-hover/payload:opacity-100"}`}
+                                >
+                                  <Star className={`h-3.5 w-3.5 ${favored ? "fill-yellow-400 text-yellow-400" : "text-gray-400"}`} />
+                                </button>
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  className="h-7 w-7 opacity-0 group-hover/payload:opacity-100 transition-all hover:bg-white/20 rounded-lg"
+                                  onClick={() => copyDork(payload, uniqueKey)}
+                                >
+                                  {isCopied ? (
+                                    <Check className="h-3.5 w-3.5 text-green-400" />
+                                  ) : (
+                                    <Copy className="h-3.5 w-3.5 text-gray-400" />
+                                  )}
+                                </Button>
+                              </div>
                             </div>
                           )
                         })}
@@ -3488,23 +3732,23 @@ export function GoogleDorksGenerator() {
                           {category.lab && (
                             <details className="group/edu">
                               <summary className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-cyan-300 hover:text-cyan-200 select-none">
-                                <Terminal className="h-3.5 w-3.5" /> Lab reproducible
+                                <Terminal className="h-3.5 w-3.5" /> {t("edu.lab")}
                               </summary>
-                              <p className="mt-2 text-xs text-gray-400 leading-relaxed">{category.lab}</p>
+                              <p className="mt-2 text-xs text-gray-400 leading-relaxed">{loc(category.lab, lang)}</p>
                             </details>
                           )}
                           {category.mitigation && (
                             <details className="group/edu">
                               <summary className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-emerald-300 hover:text-emerald-200 select-none">
-                                <Shield className="h-3.5 w-3.5" /> Mitigación
+                                <Shield className="h-3.5 w-3.5" /> {t("edu.mitigation")}
                               </summary>
-                              <p className="mt-2 text-xs text-gray-400 leading-relaxed">{category.mitigation}</p>
+                              <p className="mt-2 text-xs text-gray-400 leading-relaxed">{loc(category.mitigation, lang)}</p>
                             </details>
                           )}
                           {category.references && category.references.length > 0 && (
                             <details className="group/edu">
                               <summary className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-violet-300 hover:text-violet-200 select-none">
-                                <ExternalLink className="h-3.5 w-3.5" /> Referencias oficiales
+                                <ExternalLink className="h-3.5 w-3.5" /> {t("edu.references")}
                               </summary>
                               <ul className="mt-2 space-y-1">
                                 {category.references.map((ref, i) => (

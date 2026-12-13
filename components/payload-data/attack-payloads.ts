@@ -1,5 +1,7 @@
+import type { LocalizedString } from "@/lib/i18n/types"
 import { aiSecurityCategories } from "./ai-security-payloads"
 import { modernWebCategories } from "./modern-web-payloads"
+import { apiSecurityCategories } from "./api-security-payloads"
 
 export interface PayloadReference {
   label: string
@@ -7,15 +9,23 @@ export interface PayloadReference {
 }
 
 export interface PayloadCategory {
-  title: string
-  description: string
+  /** Stable slug for permanent favorite keys. Optional; derived from title if absent. */
+  id?: string
+  title: LocalizedString
+  description: LocalizedString
   tag: string
   tagColor: string
   payloads: string[]
+  /** Technologies this category relates to, for the technology filter. */
+  tech?: string[]
+  /** ISO date the category was added (drives the NEW badge, with TTL). */
+  added?: string
+  /** ISO date the category was last updated (drives the UPDATED badge, with TTL). */
+  updated?: string
   /** Reproducible, isolated lab walkthrough using fictitious data / your own authorized environment. */
-  lab?: string
+  lab?: LocalizedString
   /** Defensive guidance: how to prevent or remediate this class of issue. */
-  mitigation?: string
+  mitigation?: LocalizedString
   /** Official / authoritative references (OWASP, W3C, FIDO, specs, NVD/CISA). */
   references?: PayloadReference[]
 }
@@ -1780,6 +1790,8 @@ export const allPayloadCategories: PayloadCategory[] = [
   // ── Web moderna 2026: auth (Passkeys/WebAuthn), cloud/contenedores,
   //    supply-chain, HTTP/2-3 smuggling, DOM clobbering, OAuth moderno ──
   ...modernWebCategories,
+  // ── API Security (OWASP API Top 10) ──
+  ...apiSecurityCategories,
   // ── Seguridad de IA / LLM / Agentes / MCP (OWASP GenAI 2026) ──
   ...aiSecurityCategories,
 ]
