@@ -3235,7 +3235,7 @@ export function GoogleDorksGenerator() {
                   <Search className="absolute left-6 top-1/2 -translate-y-1/2 h-6 w-6 text-gray-400" />
                   <Input
                     type="text"
-                    placeholder="example.com, target.com, *.domain.com"
+                    placeholder={t("dorks.domainPlaceholder")}
                     value={domain}
                     onChange={(e) => setDomain(e.target.value)}
                     className="w-full pl-14 pr-44 py-6 text-lg bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl text-white placeholder-gray-400 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20 transition-all shadow-2xl"
