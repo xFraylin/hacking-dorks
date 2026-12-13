@@ -1,6 +1,6 @@
 "use client"
 
-import { createContext, useContext, useMemo } from "react"
+import { createContext, useContext, useEffect, useMemo } from "react"
 import { useLocalStorage } from "@/hooks/use-local-storage"
 import { DEFAULT_LANG, type Lang } from "@/lib/i18n/types"
 import { translate, type UiKey } from "@/lib/i18n/strings"
@@ -16,6 +16,13 @@ const I18nContext = createContext<I18nContextValue | null>(null)
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangRaw, hydrated] = useLocalStorage<Lang>("hacking-dorks:lang", DEFAULT_LANG)
+
+  // Keep the document's lang attribute in step with the chosen language so
+  // screen readers and the browser announce content in the right language.
+  useEffect(() => {
+    if (typeof document !== "undefined") document.documentElement.lang = lang
+  }, [lang])
+
   const value = useMemo<I18nContextValue>(
     () => ({
       lang,

@@ -1,11 +1,11 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Copy, Check, ExternalLink, Search, Sparkles, Shield, Zap, Target, Eye, Lock, AlertTriangle, Database, Code, FileText, Globe, Github, Linkedin, Video, Bug, Wrench, Download, Terminal, Key, Hash, List, ShoppingBag, Mail, Cloud, Star, Filter, History, Trash2, X } from "lucide-react"
+import { Copy, Check, ExternalLink, Search, Sparkles, Shield, Zap, Target, Eye, Lock, AlertTriangle, Database, Code, FileText, Globe, Github, Linkedin, Video, Bug, Wrench, Download, Terminal, Key, Hash, List, ShoppingBag, Mail, Cloud, Star, Filter, History, Trash2, X, Upload } from "lucide-react"
 import { sqlInjectionDorks, cctvDorks, lfiDorks, sensitiveDataDorks } from "@/components/dork-data/wordlist-categories"
 import { allPayloadCategories, xssExploitSections, type PayloadCategory } from "@/components/payload-data/attack-payloads"
 import { useI18n } from "@/components/i18n-provider"
@@ -2674,20 +2674,35 @@ export function GoogleDorksGenerator() {
   const [selectedTlds, setSelectedTlds] = useState<string[]>([])
   const [copiedIndex, setCopiedIndex] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<"dorks" | "payloads" | "tools" | "xss-exploit">("dorks")
-  // Restore the last-viewed tab after a reload. Runs after hydration on
-  // purpose (avoids a server/client render mismatch on this static-exported
-  // page) — the tab starts on "dorks" for a beat, then snaps to whatever was
-  // saved, instead of the reload silently discarding where the user was.
+  // Restore the last-viewed tab after a reload. A URL hash (deep link, e.g.
+  // #payloads) wins over the saved tab; otherwise fall back to localStorage.
+  // Runs after hydration on purpose (avoids a server/client render mismatch on
+  // this static-exported page).
   useEffect(() => {
+    const isTab = (v: string | null | undefined): v is "dorks" | "payloads" | "tools" | "xss-exploit" =>
+      v === "dorks" || v === "payloads" || v === "tools" || v === "xss-exploit"
     try {
+      const fromHash = typeof window !== "undefined" ? window.location.hash.replace(/^#/, "") : ""
+      if (isTab(fromHash)) { setActiveTab(fromHash); return }
       const saved = localStorage.getItem(ACTIVE_TAB_LS_KEY)
-      if (saved === "dorks" || saved === "payloads" || saved === "tools" || saved === "xss-exploit") {
-        setActiveTab(saved)
-      }
-    } catch { /* localStorage unavailable */ }
+      if (isTab(saved)) setActiveTab(saved)
+    } catch { /* localStorage/location unavailable */ }
+    // React to back/forward navigation between deep links.
+    const onHash = () => {
+      const h = window.location.hash.replace(/^#/, "")
+      if (isTab(h)) setActiveTab(h)
+    }
+    if (typeof window !== "undefined") window.addEventListener("hashchange", onHash)
+    return () => { if (typeof window !== "undefined") window.removeEventListener("hashchange", onHash) }
   }, [])
   useEffect(() => {
     try { localStorage.setItem(ACTIVE_TAB_LS_KEY, activeTab) } catch { /* storage full/unavailable */ }
+    // Reflect the active tab in the URL hash without adding history entries.
+    try {
+      if (typeof window !== "undefined" && window.location.hash.replace(/^#/, "") !== activeTab) {
+        window.history.replaceState(null, "", `#${activeTab}`)
+      }
+    } catch { /* ignore */ }
   }, [activeTab])
   const [dorkFilter, setDorkFilter] = useState("all")
   const [dorkSearch, setDorkSearch] = useState("")
@@ -2771,6 +2786,30 @@ export function GoogleDorksGenerator() {
     ...allPayloadCategories.map((c) => ({ id: `p-${payCatId(c)}`, label: payTitle(c), sub: payDesc(c), group: t("tab.payloads"), tab: "payloads" as const, search: payTitle(c) })),
     ...["Encoder / Decoder", "JWT Editor", "Reverse Shell", "Hash Identifier", "Hash Cracker", "Subdomain Wordlist", "CSP Evaluator", "Security Headers Analyzer", "Payload Mutator"].map((name, i) => ({ id: `t-${i}`, label: name, group: t("tab.tools"), tab: "tools" as const })),
   ]
+
+  // Favorites backup/restore (JSON). Favorites are opaque, order-independent
+  // ids stored only in this browser; export lets the user back them up.
+  const favFileRef = useRef<HTMLInputElement>(null)
+  const exportFavorites = () => {
+    const data = JSON.stringify({ app: "hacking-dorks", type: "favorites", version: 1, ids: fav.favorites }, null, 2)
+    const blob = new Blob([data], { type: "application/json" })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement("a")
+    a.href = url
+    a.download = "hacking-dorks-favorites.json"
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+  const importFavorites = (file: File | undefined) => {
+    if (!file) return
+    file.text().then((txt) => {
+      try {
+        const parsed = JSON.parse(txt)
+        const ids = Array.isArray(parsed) ? parsed : parsed?.ids
+        if (Array.isArray(ids)) fav.replace(ids)
+      } catch { /* invalid file: ignore */ }
+    }).catch(() => { /* unreadable: ignore */ })
+  }
 
   const handleGlobalGo = (item: GlobalSearchItem) => {
     setActiveTab(item.tab)
@@ -3074,6 +3113,13 @@ export function GoogleDorksGenerator() {
       </div>
 
       <WhatsNew open={showWhatsNew} onClose={() => setShowWhatsNew(false)} />
+      <input
+        ref={favFileRef}
+        type="file"
+        accept="application/json,.json"
+        className="hidden"
+        onChange={(e) => { importFavorites(e.target.files?.[0]); e.target.value = "" }}
+      />
       <div className="relative z-10 max-w-7xl mx-auto px-4 py-16">
         {/* Top utility bar: What's New (global) · content date · language */}
         <div className="flex items-center justify-between gap-3 mb-8">
@@ -3415,7 +3461,15 @@ export function GoogleDorksGenerator() {
                   onClick={() => setDorkFavOnly((v) => !v)}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${dorkFavOnly ? "bg-yellow-500/20 text-yellow-300 border-yellow-500/40" : "bg-white/5 text-gray-400 border-white/10 hover:text-white hover:border-white/20"}`}
                 >
-                  <Star className={`h-3.5 w-3.5 ${dorkFavOnly ? "fill-yellow-400 text-yellow-400" : ""}`} /> {t("common.favorites")}
+                  <Star className={`h-3.5 w-3.5 ${dorkFavOnly ? "fill-yellow-400 text-yellow-400" : ""}`} /> {t("common.favorites")}{fav.count > 0 ? ` (${fav.count})` : ""}
+                </button>
+                {fav.count > 0 && (
+                  <button onClick={exportFavorites} title={t("fav.export")} aria-label={t("fav.export")} className="flex items-center justify-center h-7 w-7 rounded-full text-gray-400 hover:text-white hover:bg-white/10 transition-all">
+                    <Download className="h-3.5 w-3.5" />
+                  </button>
+                )}
+                <button onClick={() => favFileRef.current?.click()} title={t("fav.import")} aria-label={t("fav.import")} className="flex items-center justify-center h-7 w-7 rounded-full text-gray-400 hover:text-white hover:bg-white/10 transition-all">
+                  <Upload className="h-3.5 w-3.5" />
                 </button>
                 {dorkTechs.length > 0 && (
                   <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border bg-white/5 text-gray-300 border-white/10">
@@ -3483,7 +3537,15 @@ export function GoogleDorksGenerator() {
                   onClick={() => setPayloadFavOnly((v) => !v)}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${payloadFavOnly ? "bg-yellow-500/20 text-yellow-300 border-yellow-500/40" : "bg-white/5 text-gray-400 border-white/10 hover:text-white hover:border-white/20"}`}
                 >
-                  <Star className={`h-3.5 w-3.5 ${payloadFavOnly ? "fill-yellow-400 text-yellow-400" : ""}`} /> {t("common.favorites")}
+                  <Star className={`h-3.5 w-3.5 ${payloadFavOnly ? "fill-yellow-400 text-yellow-400" : ""}`} /> {t("common.favorites")}{fav.count > 0 ? ` (${fav.count})` : ""}
+                </button>
+                {fav.count > 0 && (
+                  <button onClick={exportFavorites} title={t("fav.export")} aria-label={t("fav.export")} className="flex items-center justify-center h-7 w-7 rounded-full text-gray-400 hover:text-white hover:bg-white/10 transition-all">
+                    <Download className="h-3.5 w-3.5" />
+                  </button>
+                )}
+                <button onClick={() => favFileRef.current?.click()} title={t("fav.import")} aria-label={t("fav.import")} className="flex items-center justify-center h-7 w-7 rounded-full text-gray-400 hover:text-white hover:bg-white/10 transition-all">
+                  <Upload className="h-3.5 w-3.5" />
                 </button>
                 {payloadTechs.length > 0 && (
                   <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border bg-white/5 text-gray-300 border-white/10">

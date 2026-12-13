@@ -1,7 +1,7 @@
 {
   "name": "Hacking Dorks — Security Research Toolkit",
   "short_name": "Hacking Dorks",
-  "description": "Google Dorks, payloads de ataque, seguridad de IA/LLM/MCP y herramientas de análisis para investigación de seguridad autorizada.",
+  "description": "Google Dorks, attack payloads, AI/LLM/MCP security and in-browser analysis tools for authorized security research.",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",

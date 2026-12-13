@@ -35,5 +35,11 @@ export function useFavorites() {
 
   const clear = useCallback(() => setIds([]), [setIds])
 
-  return { favorites: ids, isFav, toggle, clear, count: ids.length, hydrated }
+  // Replace the whole set (used by import). De-duplicates and keeps only strings.
+  const replace = useCallback(
+    (next: string[]) => setIds(Array.from(new Set(next.filter((x) => typeof x === "string")))),
+    [setIds],
+  )
+
+  return { favorites: ids, isFav, toggle, clear, replace, count: ids.length, hydrated }
 }

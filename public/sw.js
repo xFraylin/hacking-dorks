@@ -1,6 +1,6 @@
 // Hacking Dorks — service worker (offline support).
 // Network-first for freshness, cache fallback when offline. Same-origin GET only.
-const CACHE = "hacking-dorks-v1";
+const CACHE = "hacking-dorks-v2";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
