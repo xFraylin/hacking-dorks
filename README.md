@@ -4,6 +4,8 @@
 
 A modern, interactive web application for security research, penetration testing, and authorized vulnerability assessments. Features a 4-tab interface with Google Dork generation, categorized attack payloads, an integrated tools suite, and a dedicated XSS Exploit Toolkit.
 
+**2026 update:** added full coverage of AI security (LLM, AI agents and MCP — aligned with the OWASP Top 10 for LLM Applications 2026 and the OWASP Top 10 for Agentic Applications), Passkeys/WebAuthn, cloud/container, supply-chain and modern-web categories — each with a reproducible lab, a mitigation and official references. New client-side analysis tools (CSP Evaluator, Security Headers Analyzer, Payload Mutator), new AI-infrastructure and edge-device dorks, and offline/PWA support. 100% client-side, no backend — still deployable on GitHub Pages.
+
 ![Next.js](https://img.shields.io/badge/Next.js-16.0.0-black?style=for-the-badge&logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue?style=for-the-badge&logo=typescript)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.1.9-38B2AC?style=for-the-badge&logo=tailwind-css)
@@ -14,10 +16,12 @@ A modern, interactive web application for security research, penetration testing
 
 ## Features
 
-- **4-Tab Interface** — Google Dorks, Attack Payloads, Tools, and XSS Exploit Toolkit
-- **70+ Dork Categories** — Organized in 8 groups with filter buttons and keyword search
-- **40 Payload Categories** — SQLi, XSS, RCE, SSTI, LFI, XXE, SSRF, LDAP, XPath, Cache Poisoning and more
-- **5 Integrated Tools** — Encoder/Decoder, Reverse Shell Generator, Hash Identifier, JWT Builder, Subdomain Wordlist Generator
+- **4-Tab Interface** — Google Dorks, Attack Payloads, Tools, and XSS Exploit Toolkit (structure unchanged)
+- **70+ Dork Categories** — Organized in 9 groups (incl. a new **AI / LLM** group) with filter buttons and keyword search
+- **56 Payload Categories** — classic + modern web, plus **AI/LLM, Agentic AI, MCP, Passkeys/WebAuthn, Cloud/Container, Supply Chain, HTTP/2-3 smuggling, DOM clobbering** and more
+- **Educational content** — new categories ship with a collapsible **🧪 Lab reproducible**, **🛡 Mitigación** and **📚 Referencias oficiales** per category (safe, fictitious-data labs in your own authorized environment)
+- **8 Integrated Tools** — Encoder/Decoder, Auto Decoder, Transformation Chain, Reverse Shell Generator, Hash Identifier/Cracker, JWT Editor, Subdomain Wordlist, **CSP Evaluator**, **Security Headers Analyzer**, **Payload Mutator / WAF bypass**
+- **Offline / PWA** — installable, works offline via a service worker (GitHub Pages friendly)
 - **XSS Exploit Toolkit** — 9 sections (Defacement, UI Injection, Redirect, CSRF via XSS, Exfil, Keylogging, Flow Control, Persistence, Blind XSS) with attacker URL substitution
 - **Attacker URL Input** — Type your server/Burp Collaborator URL once and it auto-replaces in all XSS payloads
 - **Payload Tags** — Each XSS exploit entry tagged as [Visual], [Destructive], [Stealth], [Persistent]
@@ -83,10 +87,17 @@ pnpm start
 | Tool | Description |
 |------|-------------|
 | Encoder / Decoder | URL, Base64, HTML, Hex, Unicode, JS Escape (11 operations) |
+| Auto Decoder | Smart recursive decoder (detects & peels encoding layers) |
+| Transformation Chain | Build custom encode/decode pipelines |
 | Reverse Shell Generator | 20+ shell types with custom LHOST/LPORT |
-| Hash Identifier | Detects MD5, SHA-1/256/512, bcrypt, NTLM, Argon2, JWT and more |
-| JWT Builder | Build `alg:none` bypass tokens or HS256 signed JWTs |
+| Hash Identifier / Cracker | Detects MD5, SHA-1/256/512, bcrypt, NTLM, Argon2, JWT; dictionary cracker |
+| JWT Editor | Build `alg:none` bypass tokens or HS256 signed JWTs |
 | Subdomain Wordlist | 100+ common prefixes, export `.txt`, ffuf-ready command |
+| **CSP Evaluator** | Paste a `Content-Security-Policy` header → flags `unsafe-inline`, wildcards, missing `object-src`/`base-uri`/`frame-ancestors`, Trusted Types, report-only, etc. |
+| **Security Headers Analyzer** | Paste HTTP response headers → grades HSTS, CSP, X-Content-Type-Options, clickjacking, cookies, CORS, tech disclosure |
+| **Payload Mutator** | Generates WAF-bypass variants of a payload (URL/double-URL/HTML/hex/unicode/base64 encodings, case toggling, SQL comment obfuscation, whitespace tricks) |
+
+All tools run **100% in the browser** — no data leaves your machine.
 
 ### XSS Exploit Toolkit Tab
 
@@ -156,6 +167,20 @@ JWT Attacks, Host Header Injection, OAuth / OIDC, CORS Misconfiguration
 ### Modern (4)
 File Upload Bypass, Deserialization (Java/PHP/Python), WebSocket Injection & CSWSH, Race Conditions
 
+### AI / LLM (5) — OWASP Top 10 for LLM Applications 2026
+Prompt Injection (direct / jailbreak), Indirect Prompt Injection, System Prompt Leakage, Insecure Output Handling, Sensitive Info & RAG Exfil
+
+### Agentic AI (2) — OWASP Top 10 for Agentic Applications 2026
+Goal Hijack & Tool Misuse (ASI01/ASI02), Memory & Context Poisoning (ASI06)
+
+### MCP (2) — Model Context Protocol security
+Tool Poisoning & Schema Poisoning, Rug Pull / Shadowing / Token passthrough
+
+### Modern Web & Auth (7)
+Passkeys / WebAuthn (downgrade & recovery), Cloud SSRF to Metadata (IMDS), Containers & Kubernetes, Supply Chain / CI-CD, HTTP/2 & HTTP/3 Request Smuggling, DOM Clobbering & Trusted Types, OAuth 2.1 (Device Code & PKCE)
+
+> Several existing categories were also audited and extended with mitigations, official references and new payloads (e.g. JWT gained `jwk` header injection and the ECDSA "psychic signature" CVE-2022-21449; SSRF/SSTI/XXE gained labs + mitigations).
+
 ## Customization
 
 ### Adding New Dork Categories
@@ -194,6 +219,23 @@ export const myCategory: PayloadCategory = {
 > **Note:** Payloads containing `${...}`, backticks, or `\NNN` octal sequences must use regular strings (`"..."`) instead of template literals to avoid TypeScript strict mode errors.
 
 Then add it to `allPayloadCategories[]` and the filter tag list in `google-dorks-generator.tsx`.
+
+#### Educational fields (optional, backward-compatible)
+
+Any `PayloadCategory` may add a reproducible lab, a mitigation and official references. They render as collapsible sections inside the category card and are entirely optional (existing categories without them render exactly as before):
+
+```typescript
+export const myCategory: PayloadCategory = {
+  // ...title, description, tag, tagColor, payloads...
+  lab: "Reproducible steps in your own authorized lab, with fictitious data.",
+  mitigation: "How to prevent / remediate this class of issue.",
+  references: [
+    { label: "OWASP — ...", url: "https://owasp.org/..." },
+  ],
+}
+```
+
+The 2026 AI/LLM/MCP/agent, Passkeys and modern-web categories live in `components/payload-data/ai-security-payloads.ts` and `components/payload-data/modern-web-payloads.ts`, imported and spread into `allPayloadCategories[]`.
 
 ### Adding XSS Exploit Entries
 

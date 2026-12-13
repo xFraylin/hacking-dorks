@@ -11,6 +11,7 @@ import { allPayloadCategories, xssExploitSections, type PayloadCategory } from "
 import { JwtEditor } from "@/components/jwt-editor"
 import { TransformationChain } from "@/components/transformation-chain"
 import { AutoDecodePanel } from "@/components/auto-decode-panel"
+import { SecurityAnalyzers } from "@/components/security-analyzers"
 import {
   urlEncode, urlDecode, doubleUrlEncode,
   base64Encode, base64Decode,
@@ -1877,6 +1878,72 @@ const dorkCategories: DorkCategory[] = [
     color: "bg-gray-500/10 text-gray-400 border-gray-500/20",
     group: "Archivos"
   },
+  {
+    title: "AI / LLM — Servicios Expuestos",
+    dorks: [
+      // Runtimes de LLM locales expuestos
+      `intext:"Ollama is running"`,
+      `site:{domain} intext:"Ollama is running"`,
+      `intitle:"Text generation web UI"`,
+      `intitle:"Gradio" inurl:"/?__theme"`,
+      `inurl:":7860" intitle:"Gradio"`,
+      // Orquestadores / low-code de IA
+      `intitle:"Flowise" | inurl:"/api/v1/prediction/"`,
+      `intitle:"n8n.io - Workflow Automation"`,
+      `inurl:"/rest/active-workflows"`,
+      `inurl:"/langserve" | intext:"LangServe"`,
+      // Servidores MCP expuestos
+      `inurl:"/sse" intext:"model context protocol"`,
+      `inurl:"/.well-known/mcp"`,
+      // Vector databases sin autenticación
+      `inurl:"/api/v1/collections" intext:"chroma"`,
+      `inurl:"/v1/objects" intext:"weaviate"`,
+      `intitle:"Qdrant" inurl:"/dashboard"`,
+      `site:{domain} inurl:"/v1/.well-known/openid-configuration" intext:"vector"`,
+    ],
+    icon: <Sparkles className="h-4 w-4" />,
+    description: "Infraestructura de IA expuesta en 2026 — runtimes LLM (Ollama, text-generation-webui, Gradio), orquestadores (Flowise, n8n, LangServe), servidores MCP y vector DBs (Chroma, Weaviate, Qdrant) accesibles sin autenticación",
+    color: "bg-violet-500/10 text-violet-400 border-violet-500/20",
+    group: "AI / LLM"
+  },
+  {
+    title: "AI / LLM — Claves y Secretos",
+    dorks: [
+      `site:{domain} intext:"OPENAI_API_KEY" ext:env | ext:yml | ext:yaml | ext:json`,
+      `site:{domain} intext:"ANTHROPIC_API_KEY"`,
+      `intext:"sk-" ext:env intext:"OPENAI"`,
+      `intext:"hf_" intext:"huggingface" ext:env | ext:yml`,
+      `site:{domain} intext:"HUGGINGFACEHUB_API_TOKEN"`,
+      `intext:"GOOGLE_API_KEY" intext:"gemini" ext:env`,
+      `site:{domain} inurl:"/.env" intext:"LLM" | intext:"EMBEDDING"`,
+      `intext:"langsmith" intext:"ls__" ext:env`,
+      `site:github.com "{domain}" "OPENAI_API_KEY"`,
+    ],
+    icon: <Key className="h-4 w-4" />,
+    description: "Claves y tokens de proveedores de IA (OpenAI, Anthropic, Hugging Face, Google, LangSmith) filtrados en archivos .env, configs y repos. Rota cualquier clave expuesta de inmediato",
+    color: "bg-amber-500/10 text-amber-400 border-amber-500/20",
+    group: "Credenciales"
+  },
+  {
+    title: "Edge / VPN — Paneles Expuestos (KEV 2026)",
+    dorks: [
+      // Inventario defensivo: paneles de login de dispositivos edge muy explotados en 2026
+      `inurl:"/vpn/index.html" intitle:"Citrix Gateway"`,
+      `intitle:"NetScaler" inurl:"/logon/LogonPoint"`,
+      `inurl:"/dana-na/auth/url_default/welcome.cgi"`,
+      `intitle:"Pulse Secure" | intitle:"Ivanti Connect Secure"`,
+      `intitle:"FortiGate" inurl:"/remote/login"`,
+      `intitle:"SonicWall" inurl:"auth.html"`,
+      `inurl:"+CSCOE+/logon.html"`,
+      `inurl:"/global-protect/login.esp"`,
+      `intitle:"Check Point" inurl:"/sslvpn"`,
+      `site:{domain} inurl:"/remote/login" | inurl:"/sslvpn"`,
+    ],
+    icon: <Shield className="h-4 w-4" />,
+    description: "Detección/inventario de paneles VPN y edge (Citrix NetScaler, Ivanti, Fortinet, SonicWall, Cisco, Palo Alto, Check Point) — categoría dominante en el catálogo CISA KEV 2026. Objetivo: exposición y parcheo, NO explotación. Retira de Internet y aplica parches urgentes",
+    color: "bg-red-500/10 text-red-400 border-red-500/20",
+    group: "CVE / Exploits"
+  },
 ]
 
 const COUNTRY_TLDS: { region: string; tlds: { tld: string; label: string }[] }[] = [
@@ -2636,7 +2703,7 @@ export function GoogleDorksGenerator() {
     return host ? payload.replace(/ATTACKER\.com/g, host) : payload
   }
 
-  const dorkGroups = ["all", "Recon", "Web Vulns", "Credenciales", "Archivos", "Infraestructura", "Cloud", "CMS", "OSINT", "CVE / Exploits"]
+  const dorkGroups = ["all", "Recon", "Web Vulns", "AI / LLM", "Credenciales", "Archivos", "Infraestructura", "Cloud", "CMS", "OSINT", "CVE / Exploits"]
 
   const replaceDomain = (dork: string, inputDomain: string) => {
     // When no domain: strip optional " site:{domain}" so wordlist dorks work as global search
@@ -3227,7 +3294,7 @@ export function GoogleDorksGenerator() {
           {activeTab === "payloads" && (
             <div className="max-w-3xl mx-auto mb-12 space-y-4">
               <div className="flex flex-wrap justify-center gap-2">
-                {["all", "SQL Injection", "NoSQL Injection", "XSS", "RCE", "SSTI", "LFI / Traversal", "XXE", "SSRF", "Open Redirect", "CRLF", "HTTP Smuggling", "Log4Shell", "GraphQL", "Prototype Pollution", "Host Header", "JWT", "File Upload", "Deserialization", "CORS", "OAuth", "WebSocket", "Race Condition", "LDAP Injection", "XPath Injection", "Email Injection", "HPP", "Cache Poisoning", "SQL Truncation"].map((f) => (
+                {["all", "AI / LLM", "Agentic AI", "MCP", "Passkeys / WebAuthn", "Cloud / Container", "Supply Chain", "SQL Injection", "NoSQL Injection", "XSS", "RCE", "SSTI", "LFI / Traversal", "XXE", "SSRF", "Open Redirect", "CRLF", "HTTP Smuggling", "Log4Shell", "GraphQL", "Prototype Pollution", "Host Header", "JWT", "File Upload", "Deserialization", "CORS", "OAuth", "WebSocket", "Race Condition", "LDAP Injection", "XPath Injection", "Email Injection", "HPP", "Cache Poisoning", "SQL Truncation"].map((f) => (
                   <button
                     key={f}
                     onClick={() => setPayloadFilter(f)}
@@ -3414,6 +3481,44 @@ export function GoogleDorksGenerator() {
                           )
                         })}
                       </div>
+
+                      {/* Contenido educativo: lab reproducible, mitigación y referencias */}
+                      {(category.lab || category.mitigation || (category.references && category.references.length > 0)) && (
+                        <div className="mt-3 pt-3 border-t border-white/10 space-y-2">
+                          {category.lab && (
+                            <details className="group/edu">
+                              <summary className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-cyan-300 hover:text-cyan-200 select-none">
+                                <Terminal className="h-3.5 w-3.5" /> Lab reproducible
+                              </summary>
+                              <p className="mt-2 text-xs text-gray-400 leading-relaxed">{category.lab}</p>
+                            </details>
+                          )}
+                          {category.mitigation && (
+                            <details className="group/edu">
+                              <summary className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-emerald-300 hover:text-emerald-200 select-none">
+                                <Shield className="h-3.5 w-3.5" /> Mitigación
+                              </summary>
+                              <p className="mt-2 text-xs text-gray-400 leading-relaxed">{category.mitigation}</p>
+                            </details>
+                          )}
+                          {category.references && category.references.length > 0 && (
+                            <details className="group/edu">
+                              <summary className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-violet-300 hover:text-violet-200 select-none">
+                                <ExternalLink className="h-3.5 w-3.5" /> Referencias oficiales
+                              </summary>
+                              <ul className="mt-2 space-y-1">
+                                {category.references.map((ref, i) => (
+                                  <li key={i}>
+                                    <a href={ref.url} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-300 hover:text-blue-200 underline break-all">
+                                      {ref.label}
+                                    </a>
+                                  </li>
+                                ))}
+                              </ul>
+                            </details>
+                          )}
+                        </div>
+                      )}
                     </CardContent>
                   </Card>
                 )
@@ -3724,6 +3829,9 @@ export function GoogleDorksGenerator() {
                 )}
               </CardContent>
             </Card>
+
+            {/* Analizadores de seguridad: CSP, cabeceras y mutador de payloads */}
+            <SecurityAnalyzers />
 
             {/* Custom Encoding / Transformation Chain */}
             <TransformationChain />
