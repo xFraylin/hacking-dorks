@@ -7,6 +7,7 @@ import { evaluateCsp, type CspSeverity } from "@/lib/csp-evaluator"
 import { analyzeSecurityHeaders, type HeaderSeverity } from "@/lib/header-analyzer"
 import { mutatePayload } from "@/lib/payload-mutator"
 import { copyToClipboard } from "@/lib/clipboard-utils"
+import { useI18n } from "@/components/i18n-provider"
 
 const SEVERITY_STYLES: Record<CspSeverity | HeaderSeverity, string> = {
   high: "bg-red-500/10 text-red-300 border-red-500/30",
@@ -20,17 +21,18 @@ const CSP_EXAMPLE = "default-src 'self'; script-src 'self' 'unsafe-inline' https
 const HEADERS_EXAMPLE = "HTTP/2 200\ncontent-type: text/html\nserver: nginx/1.25.3\nx-powered-by: Express\nset-cookie: session=abc; Path=/"
 
 export function SecurityAnalyzers() {
+  const { lang, t } = useI18n()
   // ── CSP Evaluator ──
   const [csp, setCsp] = useState("")
-  const cspFindings = useMemo(() => evaluateCsp(csp), [csp])
+  const cspFindings = useMemo(() => evaluateCsp(csp, lang), [csp, lang])
 
   // ── Security Headers Analyzer ──
   const [headers, setHeaders] = useState("")
-  const headerFindings = useMemo(() => analyzeSecurityHeaders(headers), [headers])
+  const headerFindings = useMemo(() => analyzeSecurityHeaders(headers, lang), [headers, lang])
 
   // ── Payload Mutator ──
   const [payload, setPayload] = useState("")
-  const mutations = useMemo(() => mutatePayload(payload), [payload])
+  const mutations = useMemo(() => mutatePayload(payload, lang), [payload, lang])
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
 
   const copy = async (text: string, key: string) => {
@@ -51,7 +53,7 @@ export function SecurityAnalyzers() {
             </div>
           </div>
           <CardTitle className="text-white text-xl font-bold">CSP Evaluator</CardTitle>
-          <p className="text-gray-400 text-sm">Pega una cabecera Content-Security-Policy y detecta debilidades. 100% local, sin peticiones.</p>
+          <p className="text-gray-400 text-sm">{t("tools.cspDesc")}</p>
         </CardHeader>
         <CardContent className="space-y-3">
           <textarea
@@ -65,7 +67,7 @@ export function SecurityAnalyzers() {
             onClick={() => setCsp(CSP_EXAMPLE)}
             className="text-xs text-sky-300 hover:text-sky-200 underline"
           >
-            Cargar ejemplo
+            {t("tools.loadExample")}
           </button>
           {csp.trim() && (
             <div className="space-y-2">
@@ -91,7 +93,7 @@ export function SecurityAnalyzers() {
             </div>
           </div>
           <CardTitle className="text-white text-xl font-bold">Security Headers Analyzer</CardTitle>
-          <p className="text-gray-400 text-sm">Pega las cabeceras de respuesta HTTP (una por línea) y revisa la postura de seguridad.</p>
+          <p className="text-gray-400 text-sm">{t("tools.headersDesc")}</p>
         </CardHeader>
         <CardContent className="space-y-3">
           <textarea
@@ -105,7 +107,7 @@ export function SecurityAnalyzers() {
             onClick={() => setHeaders(HEADERS_EXAMPLE)}
             className="text-xs text-indigo-300 hover:text-indigo-200 underline"
           >
-            Cargar ejemplo
+            {t("tools.loadExample")}
           </button>
           {headers.trim() && (
             <div className="space-y-2">
@@ -131,7 +133,7 @@ export function SecurityAnalyzers() {
             </div>
           </div>
           <CardTitle className="text-white text-xl font-bold">Payload Mutator / WAF Bypass</CardTitle>
-          <p className="text-gray-400 text-sm">Genera variantes codificadas y ofuscadas de un payload para pruebas autorizadas de WAF.</p>
+          <p className="text-gray-400 text-sm">{t("tools.mutatorDesc")}</p>
         </CardHeader>
         <CardContent className="space-y-3">
           <input
@@ -154,7 +156,7 @@ export function SecurityAnalyzers() {
                     <button
                       onClick={() => copy(m.value, key)}
                       className="absolute top-2 right-2 h-7 w-7 flex items-center justify-center opacity-0 group-hover/mut:opacity-100 transition-all hover:bg-white/20 rounded-lg"
-                      title="Copiar"
+                      title={t("common.copy")}
                     >
                       {copiedKey === key ? <Check className="h-3.5 w-3.5 text-green-400" /> : <Copy className="h-3.5 w-3.5 text-gray-400" />}
                     </button>

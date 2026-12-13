@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Copy, Check, Key, AlertTriangle } from "lucide-react"
 import { base64UrlDecode, base64UrlEncodeBytes, strToBytes } from "@/lib/codec-utils"
 import { copyToClipboard } from "@/lib/clipboard-utils"
+import { useI18n } from "@/components/i18n-provider"
 
 type AlgChoice = "preserve" | "none" | "HS256" | "HS384" | "HS512"
 
@@ -32,7 +33,7 @@ function safeParseJson(text: string): { ok: true; value: any } | { ok: false; er
     const value = JSON.parse(text)
     return { ok: true, value }
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? "JSON inválido" }
+    return { ok: false, error: e?.message ?? "Invalid JSON" }
   }
 }
 
@@ -53,6 +54,8 @@ interface JwtEditorProps {
 }
 
 export function JwtEditor({ externalToken }: JwtEditorProps = {}) {
+  const { lang } = useI18n()
+  const L = (en: string, es: string) => (lang === "es" ? es : en)
   const [pasteInput, setPasteInput] = useState("")
   const [pasteError, setPasteError] = useState<string | null>(null)
   const [headerJson, setHeaderJson] = useState(DEFAULT_HEADER)
@@ -71,7 +74,7 @@ export function JwtEditor({ externalToken }: JwtEditorProps = {}) {
     if (!token) { setPasteError(null); return }
     const parts = token.split(".")
     if (parts.length !== 3) {
-      setPasteError("Formato inválido — se esperaban 3 partes separadas por '.' (HEADER.PAYLOAD.SIGNATURE)")
+      setPasteError(L("Invalid format — expected 3 parts separated by '.' (HEADER.PAYLOAD.SIGNATURE)", "Formato inválido — se esperaban 3 partes separadas por '.' (HEADER.PAYLOAD.SIGNATURE)"))
       return
     }
     const [h, p, sig] = parts
@@ -85,7 +88,7 @@ export function JwtEditor({ externalToken }: JwtEditorProps = {}) {
       const alg = typeof headerObj.alg === "string" ? headerObj.alg : "none"
       setAlgChoice(alg === "none" || alg === "HS256" || alg === "HS384" || alg === "HS512" ? (alg as AlgChoice) : "preserve")
     } catch (e: any) {
-      setPasteError(`No se pudo decodificar el token: ${e?.message ?? "Base64URL o JSON inválido"}`)
+      setPasteError(`${L("Could not decode the token", "No se pudo decodificar el token")}: ${e?.message ?? L("Invalid Base64URL or JSON", "Base64URL o JSON inválido")}`)
     }
   }
 
@@ -122,8 +125,8 @@ export function JwtEditor({ externalToken }: JwtEditorProps = {}) {
     const hp = safeParseJson(headerJson)
     const pp = safeParseJson(payloadJson)
 
-    if (!hp.ok) { setOutput({ ...EMPTY_OUTPUT, status: "error", note: `Header JSON inválido: ${hp.error}` }); return }
-    if (!pp.ok) { setOutput({ ...EMPTY_OUTPUT, status: "error", note: `Payload JSON inválido: ${pp.error}` }); return }
+    if (!hp.ok) { setOutput({ ...EMPTY_OUTPUT, status: "error", note: `${L("Invalid header JSON", "Header JSON inválido")}: ${hp.error}` }); return }
+    if (!pp.ok) { setOutput({ ...EMPTY_OUTPUT, status: "error", note: `${L("Invalid payload JSON", "Payload JSON inválido")}: ${pp.error}` }); return }
 
     const alg = typeof hp.value.alg === "string" ? hp.value.alg : "none"
     const h = base64UrlEncodeBytes(strToBytes(JSON.stringify(hp.value)))
@@ -137,8 +140,8 @@ export function JwtEditor({ externalToken }: JwtEditorProps = {}) {
     }
 
     if (alg === "none") {
-      if (contentUnchanged && orig!.sig === "") finish("", "original token unchanged", "Token idéntico al pegado originalmente (alg: none, sin firma).")
-      else finish("", "unsigned", "alg: none — el token no lleva firma (útil para probar bypass de verificación de firma).")
+      if (contentUnchanged && orig!.sig === "") finish("", "original token unchanged", L("Identical to the originally pasted token (alg: none, no signature).", "Token idéntico al pegado originalmente (alg: none, sin firma)."))
+      else finish("", "unsigned", L("alg: none — the token carries no signature (useful to test signature-verification bypass).", "alg: none — el token no lleva firma (útil para probar bypass de verificación de firma)."))
       return
     }
 
@@ -149,29 +152,29 @@ export function JwtEditor({ externalToken }: JwtEditorProps = {}) {
             const key = await crypto.subtle.importKey("raw", strToBytes(secret) as BufferSource, { name: "HMAC", hash: HMAC_HASH[alg] }, false, ["sign"])
             const sigBuf = await crypto.subtle.sign("HMAC", key, strToBytes(`${h}.${p}`) as BufferSource)
             const sig = base64UrlEncodeBytes(new Uint8Array(sigBuf))
-            if (contentUnchanged && orig!.sig === sig) finish(sig, "original token unchanged", "El secreto reproduce exactamente la firma original.")
-            else finish(sig, "newly signed", `Firmado con ${alg} usando la clave proporcionada.`)
+            if (contentUnchanged && orig!.sig === sig) finish(sig, "original token unchanged", L("The secret reproduces the original signature exactly.", "El secreto reproduce exactamente la firma original."))
+            else finish(sig, "newly signed", L(`Signed with ${alg} using the provided key.`, `Firmado con ${alg} usando la clave proporcionada.`))
           } catch {
             if (seq !== computeSeq.current) return
-            setOutput({ ...EMPTY_OUTPUT, status: "error", note: "No se pudo firmar (error de Web Crypto API)." })
+            setOutput({ ...EMPTY_OUTPUT, status: "error", note: L("Could not sign (Web Crypto API error).", "No se pudo firmar (error de Web Crypto API).") })
           }
         })()
         return
       }
       if (orig && orig.sig) {
-        if (contentUnchanged) finish(orig.sig, "original token unchanged", "Sin secreto: se reutiliza la firma original porque el contenido no cambió.")
-        else finish(orig.sig, "original signature invalidated", "Header/Payload editados — la firma original ya NO es válida para este contenido. Ingresa el secreto correcto para volver a firmar.")
+        if (contentUnchanged) finish(orig.sig, "original token unchanged", L("No secret: the original signature is reused because the content did not change.", "Sin secreto: se reutiliza la firma original porque el contenido no cambió."))
+        else finish(orig.sig, "original signature invalidated", L("Header/Payload edited — the original signature is NO longer valid for this content. Enter the correct secret to re-sign.", "Header/Payload editados — la firma original ya NO es válida para este contenido. Ingresa el secreto correcto para volver a firmar."))
       } else {
-        finish("", "unsigned", "Ingresa un Secret / Signing Key para generar una firma HMAC válida.")
+        finish("", "unsigned", L("Enter a Secret / Signing Key to generate a valid HMAC signature.", "Ingresa un Secret / Signing Key para generar una firma HMAC válida."))
       }
       return
     }
 
-    // alg preservado que no es none/HS* (p.ej. RS256 de un token pegado) — no se puede firmar en el navegador
-    if (orig && orig.sig && contentUnchanged) finish(orig.sig, "original token unchanged", `alg: ${alg} — no soportado para firmar en el navegador; se conserva la firma original porque el contenido no cambió.`)
-    else if (orig && orig.sig) finish(orig.sig, "original signature invalidated", `alg: ${alg} — no soportado para firmar en el navegador. La firma mostrada es la ORIGINAL y ya no es válida para el contenido editado.`)
-    else finish("", "unsigned", `alg: ${alg} — no soportado para firmar en el navegador (solo HS256/HS384/HS512 vía Web Crypto).`)
-  }, [headerJson, payloadJson, secret])
+    // Preserved alg that isn't none/HS* (e.g. RS256 from a pasted token) — can't be signed in the browser.
+    if (orig && orig.sig && contentUnchanged) finish(orig.sig, "original token unchanged", L(`alg: ${alg} — not supported for signing in the browser; the original signature is kept because the content did not change.`, `alg: ${alg} — no soportado para firmar en el navegador; se conserva la firma original porque el contenido no cambió.`))
+    else if (orig && orig.sig) finish(orig.sig, "original signature invalidated", L(`alg: ${alg} — not supported for signing in the browser. The signature shown is the ORIGINAL and is no longer valid for the edited content.`, `alg: ${alg} — no soportado para firmar en el navegador. La firma mostrada es la ORIGINAL y ya no es válida para el contenido editado.`))
+    else finish("", "unsigned", L(`alg: ${alg} — not supported for signing in the browser (only HS256/HS384/HS512 via Web Crypto).`, `alg: ${alg} — no soportado para firmar en el navegador (solo HS256/HS384/HS512 vía Web Crypto).`))
+  }, [headerJson, payloadJson, secret, lang])
 
   const copyJwt = async () => {
     if (!output.jwt) return
@@ -216,7 +219,7 @@ export function JwtEditor({ externalToken }: JwtEditorProps = {}) {
             <p className="mt-1.5 text-xs text-red-400 flex items-center gap-1.5"><AlertTriangle className="h-3.5 w-3.5 flex-shrink-0" />{pasteError}</p>
           )}
           {original.current && !pasteError && (
-            <p className="mt-1.5 text-xs text-cyan-400">✓ Token parseado — header y payload cargados abajo, algoritmo detectado automáticamente.</p>
+            <p className="mt-1.5 text-xs text-cyan-400">{L("✓ Token parsed — header and payload loaded below, algorithm detected automatically.", "✓ Token parseado — header y payload cargados abajo, algoritmo detectado automáticamente.")}</p>
           )}
         </div>
 
@@ -301,7 +304,7 @@ export function JwtEditor({ externalToken }: JwtEditorProps = {}) {
             </div>
             <div className="p-2.5 bg-black/30 border border-cyan-500/20 rounded-lg">
               <span className="text-[10px] font-semibold text-cyan-400 uppercase tracking-wide">Signature</span>
-              <p className="text-xs font-mono text-cyan-300 break-all mt-0.5">{output.sig || "(vacía)"}</p>
+              <p className="text-xs font-mono text-cyan-300 break-all mt-0.5">{output.sig || L("(empty)", "(vacía)")}</p>
             </div>
           </div>
         )}

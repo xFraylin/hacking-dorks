@@ -17,6 +17,7 @@ import {
 import { md4, md5, sha } from "@/lib/hash-utils"
 import { autoDecode } from "@/lib/auto-decode"
 import { copyToClipboard } from "@/lib/clipboard-utils"
+import { useI18n } from "@/components/i18n-provider"
 import {
   type StepType,
   type CompatibilityResult,
@@ -236,6 +237,8 @@ interface StageResult {
 }
 
 export function TransformationChain() {
+  const { t, lang } = useI18n()
+  const L = (en: string, es: string) => (lang === "es" ? es : en)
   const [input, setInput] = useState("")
   const [steps, setSteps] = useState<ChainStep[]>([])
   const [stageResults, setStageResults] = useState<StageResult[]>([])
@@ -352,23 +355,23 @@ export function TransformationChain() {
           if (step.type === "auto_decode") {
             const r = autoDecode(current)
             current = r.final
-            const outcome = classifyStepOutcome(step.type, before, current)
+            const outcome = classifyStepOutcome(step.type, before, current, undefined, lang)
             results.push({ label, before, output: current, detail: summarizeAutoDecode(r), outcome: outcome.status, outcomeReason: outcome.reason })
           } else {
             current = await runStep(step.type, current, step.params)
-            const outcome = classifyStepOutcome(step.type, before, current)
+            const outcome = classifyStepOutcome(step.type, before, current, undefined, lang)
             results.push({ label, before, output: current, outcome: outcome.status, outcomeReason: outcome.reason })
           }
         } catch (e: any) {
-          const message = e?.message ?? "Error al ejecutar este paso"
-          const outcome = classifyStepOutcome(step.type, before, null, message)
+          const message = e?.message ?? L("Error running this step", "Error al ejecutar este paso")
+          const outcome = classifyStepOutcome(step.type, before, null, message, lang)
           results.push({ label, before, output: "", error: message, outcome: outcome.status, outcomeReason: outcome.reason })
           break
         }
       }
       if (seq === runSeq.current) setStageResults(results)
     })()
-  }, [input, steps])
+  }, [input, steps, lang])
 
   const copy = async (text: string, key: string) => {
     const ok = await copyToClipboard(text)
@@ -394,12 +397,12 @@ export function TransformationChain() {
   const compatByType = useMemo(() => {
     const map = {} as Record<StepType, CompatibilityResult>
     for (const t of Object.keys(STEP_DEFS) as StepType[]) {
-      map[t] = checkOperationCompatibility(t, lastGoodOutput)
+      map[t] = checkOperationCompatibility(t, lastGoodOutput, lang)
     }
     return map
-  }, [lastGoodOutput])
+  }, [lastGoodOutput, lang])
 
-  const suggestions = useMemo(() => suggestNextSteps(lastGoodOutput), [lastGoodOutput])
+  const suggestions = useMemo(() => suggestNextSteps(lastGoodOutput, 3, lang), [lastGoodOutput, lang])
 
   const attemptAddStep = (type: StepType) => {
     const compat = compatByType[type]
@@ -438,7 +441,7 @@ export function TransformationChain() {
       <CardContent className="space-y-4">
         <textarea
           rows={3}
-          placeholder="Input inicial de la cadena..."
+          placeholder={t("tools.chainInput")}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           className="w-full p-4 bg-black/30 border border-white/10 rounded-xl text-sm font-mono text-white placeholder-gray-600 focus:outline-none focus:border-fuchsia-400/50 resize-none"
@@ -494,7 +497,7 @@ export function TransformationChain() {
             </button>
           </div>
           {steps.length === 0 && (
-            <p className="text-xs text-gray-600 italic mb-2">Agrega pasos abajo para construir tu cadena de transformación.</p>
+            <p className="text-xs text-gray-600 italic mb-2">{L("Add steps below to build your transformation chain.", "Agrega pasos abajo para construir tu cadena de transformación.")}</p>
           )}
           {reverseNotice && (
             <div className="flex items-start gap-2 px-3 py-2.5 mb-2 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-300 text-xs">
@@ -532,7 +535,7 @@ export function TransformationChain() {
                         <ToneIcon tone={outcomeTone} className="h-3 w-3" />
                       </span>
                     ) : (
-                      <span title="No alcanzado: un paso anterior falló." className="p-1 rounded-md border border-white/10 text-gray-600 flex-shrink-0">
+                      <span title={L("Not reached: a previous step failed.", "No alcanzado: un paso anterior falló.")} className="p-1 rounded-md border border-white/10 text-gray-600 flex-shrink-0">
                         <span className="block h-3 w-3 text-center text-[10px] leading-3">—</span>
                       </span>
                     )}
@@ -625,7 +628,7 @@ export function TransformationChain() {
           <div className="space-y-2 pt-2 border-t border-white/10">
             <div className="relative">
               <span className="text-[10px] font-semibold text-gray-500 tracking-wide">INPUT</span>
-              <pre className="mt-1 p-3 bg-black/40 border border-white/10 rounded-lg text-xs font-mono text-gray-300 break-all whitespace-pre-wrap max-h-32 overflow-y-auto">{input || "(vacío)"}</pre>
+              <pre className="mt-1 p-3 bg-black/40 border border-white/10 rounded-lg text-xs font-mono text-gray-300 break-all whitespace-pre-wrap max-h-32 overflow-y-auto">{input || L("(empty)", "(vacío)")}</pre>
             </div>
             {stageResults.map((r, i) => {
               const key = `stage-${i}`

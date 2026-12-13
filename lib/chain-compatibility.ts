@@ -24,6 +24,10 @@ import {
   jsHexUnescape,
 } from "./codec-utils"
 import { autoDecode, detectCandidates } from "./auto-decode"
+import type { Lang } from "./i18n/types"
+
+/** Pick a localized message (English default). */
+const m = (lang: Lang, en: string, es: string) => (lang === "es" ? es : en)
 
 export type StepType =
   | "auto_decode"
@@ -70,18 +74,18 @@ function incompatible(reason: string, confidence = 100): CompatibilityResult {
  * but changes nothing (no matching content found) is a warning, not a green
  * light: it's technically compatible but pointless.
  */
-function decoderCompat(matchType: string, label: string, fn: () => string, currentValue: string): CompatibilityResult {
+function decoderCompat(matchType: string, label: string, fn: () => string, currentValue: string, lang: Lang): CompatibilityResult {
   let decoded: string
   try {
     decoded = fn()
   } catch (e: any) {
-    return incompatible(e?.message ?? `La entrada actual no es ${label} válido.`, 100)
+    return incompatible(e?.message ?? m(lang, `The current input is not valid ${label}.`, `La entrada actual no es ${label} válido.`), 100)
   }
   if (decoded === currentValue) {
-    return warning(`No hay nada que decodificar: la salida actual no contiene contenido en formato ${label}.`, 45)
+    return warning(m(lang, `Nothing to decode: the current output has no ${label} content.`, `No hay nada que decodificar: la salida actual no contiene contenido en formato ${label}.`), 45)
   }
   const match = detectCandidates(currentValue).find((c) => c.type === matchType)
-  return compatible(`Entrada válida en formato ${label}.`, match?.confidence ?? 88, decoded)
+  return compatible(m(lang, `Valid ${label} input.`, `Entrada válida en formato ${label}.`), match?.confidence ?? 88, decoded)
 }
 
 const HAS_LETTER = /[a-zA-Z]/
@@ -90,7 +94,7 @@ const HAS_LETTER = /[a-zA-Z]/
  * checkOperationCompatibility(operation, currentValue) — the single source of
  * truth for whether `operation` makes sense applied to `currentValue` right now.
  */
-export function checkOperationCompatibility(type: StepType, currentValue: string): CompatibilityResult {
+export function checkOperationCompatibility(type: StepType, currentValue: string, lang: Lang = "en"): CompatibilityResult {
   switch (type) {
     // Auto Decode never hard-fails on content (it's designed to always return
     // something), so it's never red. But it only earns a green light when it
@@ -99,11 +103,11 @@ export function checkOperationCompatibility(type: StepType, currentValue: string
     // a false "compatible": marking it green unconditionally would make the
     // color meaningless, since it would then be green even when it does nothing.
     case "auto_decode": {
-      if (!currentValue) return warning("Empty input — no hay nada que analizar.", 40)
+      if (!currentValue) return warning(m(lang, "Empty input — nothing to analyze.", "Entrada vacía — no hay nada que analizar."), 40)
       const result = autoDecode(currentValue)
-      if (result.jwt) return compatible("JWT detectado — se mostrará como 3 partes estructurales (ver JWT Editor).", 95)
+      if (result.jwt) return compatible(m(lang, "JWT detected — it will be shown as 3 structural parts (see JWT Editor).", "JWT detectado — se mostrará como 3 partes estructurales (ver JWT Editor)."), 95)
       if (result.possibleHash) {
-        return warning(`Parece un hash${result.hashAlgo ? ` ${result.hashAlgo}` : ""} — de un solo sentido, no hay nada que decodificar.`, 65)
+        return warning(m(lang, `Looks like a hash${result.hashAlgo ? ` ${result.hashAlgo}` : ""} — one-way, nothing to decode.`, `Parece un hash${result.hashAlgo ? ` ${result.hashAlgo}` : ""} — de un solo sentido, no hay nada que decodificar.`), 65)
       }
       if (result.steps.length > 0) {
         const n = result.steps.length
@@ -120,34 +124,34 @@ export function checkOperationCompatibility(type: StepType, currentValue: string
     case "html_encode":
     case "unicode_escape":
     case "jshex_escape":
-      return compatible("Acepta cualquier texto como entrada.", 95)
+      return compatible(m(lang, "Accepts any text as input.", "Acepta cualquier texto como entrada."), 95)
 
-    case "base64_decode": return decoderCompat("base64_decode", "Base64", () => base64Decode(currentValue), currentValue)
-    case "base64url_decode": return decoderCompat("base64url_decode", "Base64URL", () => base64UrlDecode(currentValue), currentValue)
-    case "url_decode": return decoderCompat("url_decode", "URL-encoded", () => urlDecode(currentValue), currentValue)
-    case "hex_decode": return decoderCompat("hex_decode", "hexadecimal", () => hexDecode(currentValue), currentValue)
-    case "html_decode": return decoderCompat("html_decode", "HTML entity", () => htmlDecode(currentValue), currentValue)
-    case "unicode_unescape": return decoderCompat("unicode_unescape", "\\uXXXX escape", () => unicodeUnescape(currentValue), currentValue)
-    case "jshex_unescape": return decoderCompat("jshex_unescape", "\\xHH escape", () => jsHexUnescape(currentValue), currentValue)
+    case "base64_decode": return decoderCompat("base64_decode", "Base64", () => base64Decode(currentValue), currentValue, lang)
+    case "base64url_decode": return decoderCompat("base64url_decode", "Base64URL", () => base64UrlDecode(currentValue), currentValue, lang)
+    case "url_decode": return decoderCompat("url_decode", "URL-encoded", () => urlDecode(currentValue), currentValue, lang)
+    case "hex_decode": return decoderCompat("hex_decode", "hexadecimal", () => hexDecode(currentValue), currentValue, lang)
+    case "html_decode": return decoderCompat("html_decode", "HTML entity", () => htmlDecode(currentValue), currentValue, lang)
+    case "unicode_unescape": return decoderCompat("unicode_unescape", "\\uXXXX escape", () => unicodeUnescape(currentValue), currentValue, lang)
+    case "jshex_unescape": return decoderCompat("jshex_unescape", "\\xHH escape", () => jsHexUnescape(currentValue), currentValue, lang)
 
     case "reverse":
-      return compatible("Cualquier cadena puede invertirse.", 100)
+      return compatible(m(lang, "Any string can be reversed.", "Cualquier cadena puede invertirse."), 100)
 
     case "rot13":
-      if (!HAS_LETTER.test(currentValue)) return warning("Sin efecto: la entrada no contiene caracteres alfabéticos para rotar.", 40)
-      return compatible("Contiene caracteres alfabéticos para rotar.", 90)
+      if (!HAS_LETTER.test(currentValue)) return warning(m(lang, "No effect: the input has no alphabetic characters to rotate.", "Sin efecto: la entrada no contiene caracteres alfabéticos para rotar."), 40)
+      return compatible(m(lang, "Contains alphabetic characters to rotate.", "Contiene caracteres alfabéticos para rotar."), 90)
 
     case "caesar":
-      if (!HAS_LETTER.test(currentValue)) return warning("Sin efecto: la entrada no contiene caracteres alfabéticos para desplazar.", 40)
-      return compatible("Contiene caracteres alfabéticos para desplazar.", 90)
+      if (!HAS_LETTER.test(currentValue)) return warning(m(lang, "No effect: the input has no alphabetic characters to shift.", "Sin efecto: la entrada no contiene caracteres alfabéticos para desplazar."), 40)
+      return compatible(m(lang, "Contains alphabetic characters to shift.", "Contiene caracteres alfabéticos para desplazar."), 90)
 
     case "upper":
-      if (currentValue.length > 0 && !/[a-z]/.test(currentValue)) return warning("Sin efecto: la entrada ya está en mayúsculas.", 40)
-      return compatible("Contiene minúsculas que se convertirán.", 95)
+      if (currentValue.length > 0 && !/[a-z]/.test(currentValue)) return warning(m(lang, "No effect: the input is already uppercase.", "Sin efecto: la entrada ya está en mayúsculas."), 40)
+      return compatible(m(lang, "Contains lowercase characters that will be converted.", "Contiene minúsculas que se convertirán."), 95)
 
     case "lower":
-      if (currentValue.length > 0 && !/[A-Z]/.test(currentValue)) return warning("Sin efecto: la entrada ya está en minúsculas.", 40)
-      return compatible("Contiene mayúsculas que se convertirán.", 95)
+      if (currentValue.length > 0 && !/[A-Z]/.test(currentValue)) return warning(m(lang, "No effect: the input is already lowercase.", "Sin efecto: la entrada ya está en minúsculas."), 40)
+      return compatible(m(lang, "Contains uppercase characters that will be converted.", "Contiene mayúsculas que se convertirán."), 95)
 
     // Hashes accept practically any string, but they're one-way — never a plain
     // green light, always a warning, regardless of content.
@@ -167,15 +171,15 @@ export interface StepOutcome {
   reason: string
 }
 
-export function classifyStepOutcome(type: StepType, beforeValue: string, afterValue: string | null, error?: string): StepOutcome {
+export function classifyStepOutcome(type: StepType, beforeValue: string, afterValue: string | null, error?: string, lang: Lang = "en"): StepOutcome {
   if (error) return { status: "error", reason: error }
   if (HASH_STEP_TYPES.has(type)) {
-    return { status: "warning", reason: "One-way transformation — everything before this step can no longer be recovered from the final output." }
+    return { status: "warning", reason: m(lang, "One-way transformation — everything before this step can no longer be recovered from the final output.", "Transformación de una sola vía — todo lo anterior a este paso ya no se puede recuperar del resultado final.") }
   }
   if (afterValue !== null && afterValue === beforeValue) {
-    return { status: "warning", reason: "Este paso no tuvo efecto sobre el valor que pasó por él." }
+    return { status: "warning", reason: m(lang, "This step had no effect on the value that passed through it.", "Este paso no tuvo efecto sobre el valor que pasó por él.") }
   }
-  return { status: "valid", reason: "Ejecutado correctamente." }
+  return { status: "valid", reason: m(lang, "Executed successfully.", "Ejecutado correctamente.") }
 }
 
 // ── Suggested next steps ─────────────────────────────────────────────────
@@ -197,21 +201,21 @@ export interface StepSuggestion {
 }
 
 /** suggestNextSteps(currentValue) — top candidates for the next chain step, highest confidence first. */
-export function suggestNextSteps(currentValue: string, maxCount = 3): StepSuggestion[] {
+export function suggestNextSteps(currentValue: string, maxCount = 3, lang: Lang = "en"): StepSuggestion[] {
   if (!currentValue) return []
   const candidates = detectCandidates(currentValue).filter((c) => DECODE_DETECTION_TYPES.has(c.type))
   if (candidates.length > 0) {
     return candidates.slice(0, maxCount).map((c) => ({
       type: c.type as StepType,
       confidence: c.confidence,
-      reason: `${c.confidence}% de confianza de que esto es ${c.label}.`,
+      reason: m(lang, `${c.confidence}% confidence that this is ${c.label}.`, `${c.confidence}% de confianza de que esto es ${c.label}.`),
       starred: c.confidence >= 85,
     }))
   }
   return FALLBACK_SUGGESTIONS.slice(0, maxCount).map((type) => ({
     type,
     confidence: 0,
-    reason: "Transformación de propósito general — no se detectó una señal fuerte para un decode específico.",
+    reason: m(lang, "General-purpose transformation — no strong signal detected for a specific decode.", "Transformación de propósito general — no se detectó una señal fuerte para un decode específico."),
     starred: false,
   }))
 }

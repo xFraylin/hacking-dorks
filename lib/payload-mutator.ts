@@ -41,8 +41,9 @@ function spaceAlternatives(s: string): string {
   return s.replace(/ /g, "%09")
 }
 
-export function mutatePayload(input: string): Mutation[] {
+export function mutatePayload(input: string, lang: "en" | "es" = "en"): Mutation[] {
   if (!input) return []
+  const es = lang === "es"
   const out: Mutation[] = []
   const push = (name: string, fn: () => string) => {
     try {
@@ -54,8 +55,8 @@ export function mutatePayload(input: string): Mutation[] {
   }
 
   push("URL encode", () => urlEncode(input))
-  push("Doble URL encode", () => doubleUrlEncode(input))
-  push("Full URL encode (cada char)", () =>
+  push(es ? "Doble URL encode" : "Double URL encode", () => doubleUrlEncode(input))
+  push(es ? "Full URL encode (cada char)" : "Full URL encode (each char)", () =>
     input.split("").map((c) => "%" + c.charCodeAt(0).toString(16).padStart(2, "0")).join(""),
   )
   push("HTML entities", () => htmlEncode(input))
@@ -66,12 +67,12 @@ export function mutatePayload(input: string): Mutation[] {
   push("Unicode escape (\\uNNNN)", () => unicodeEscape(input))
   push("Base64", () => base64Encode(input))
   push("Case toggle (aBcD)", () => toggleCase(input))
-  push("MAYÚSCULAS", () => input.toUpperCase())
-  push("minúsculas", () => input.toLowerCase())
+  push(es ? "MAYÚSCULAS" : "UPPERCASE", () => input.toUpperCase())
+  push(es ? "minúsculas" : "lowercase", () => input.toLowerCase())
   push("SQL /**/ comments", () => sqlCommentObfuscate(input))
-  push("Espacios -> %09 (tab)", () => spaceAlternatives(input))
-  push("Espacios -> +", () => input.replace(/ /g, "+"))
-  push("Concatenación (char-by-char)", () =>
+  push(es ? "Espacios -> %09 (tab)" : "Spaces -> %09 (tab)", () => spaceAlternatives(input))
+  push(es ? "Espacios -> +" : "Spaces -> +", () => input.replace(/ /g, "+"))
+  push(es ? "Concatenación (char-by-char)" : "Concatenation (char-by-char)", () =>
     input.split("").map((c) => "'" + c + "'").join("+"),
   )
 

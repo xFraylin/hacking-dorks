@@ -15,7 +15,7 @@ const basePath = process.env.NODE_ENV === "production" ? "/hacking-dorks" : ""
 export const metadata: Metadata = {
   title: "Hacking Dorks — Security Research Toolkit",
   description:
-    "Google Dorks, payloads de ataque, seguridad de IA/LLM/MCP, Passkeys/WebAuthn y herramientas de análisis para investigación de seguridad autorizada.",
+    "Google Dorks, attack payloads, AI/LLM/MCP security, Passkeys/WebAuthn and in-browser analysis tools for authorized security research.",
   applicationName: "Hacking Dorks",
   keywords: [
     "google dorks",
@@ -36,7 +36,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Hacking Dorks — Security Research Toolkit",
     description:
-      "Google Dorks, payloads, seguridad de IA/LLM/MCP y herramientas de análisis. Solo para investigación de seguridad autorizada.",
+      "Google Dorks, payloads, AI/LLM/MCP security and analysis tools. For authorized security research only.",
     type: "website",
   },
   robots: { index: true, follow: true },

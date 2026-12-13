@@ -43,7 +43,7 @@ export function urlDecode(str: string): string {
   try {
     return decodeURIComponent(input)
   } catch {
-    throw new Error("Secuencia %XX inválida o incompleta — no es URL Encoding válido")
+    throw new Error("Invalid or incomplete %XX sequence — not valid URL encoding")
   }
 }
 
@@ -68,19 +68,19 @@ export function base64Decode(str: string): string {
     throw new Error("Contiene caracteres fuera del alfabeto Base64 (solo se permite A-Z a-z 0-9 + / y '=' de padding)")
   }
   if (cleaned.length % 4 !== 0) {
-    throw new Error("Longitud inválida: un Base64 válido debe ser múltiplo de 4 caracteres (con padding)")
+    throw new Error("Invalid length: valid Base64 must be a multiple of 4 characters (with padding)")
   }
   let binary: string
   try {
     binary = atob(cleaned)
   } catch {
-    throw new Error("No se pudo decodificar como Base64 válido")
+    throw new Error("Could not decode as valid Base64")
   }
   const bytes = binaryStringToBytes(binary)
   try {
     return bytesToStr(bytes)
   } catch {
-    throw new Error("El Base64 es válido pero los bytes resultantes no son texto UTF-8 (¿datos binarios?)")
+    throw new Error("The Base64 is valid but the resulting bytes are not UTF-8 text (binary data?)")
   }
 }
 
@@ -129,7 +129,7 @@ export function hexDecode(str: string): string {
     throw new Error("Contiene caracteres no hexadecimales (solo 0-9 a-f A-F)")
   }
   if (cleaned.length % 2 !== 0) {
-    throw new Error("Cantidad impar de dígitos hex — cada byte necesita 2 dígitos")
+    throw new Error("Odd number of hex digits — each byte needs 2 digits")
   }
   const bytes = new Uint8Array(cleaned.length / 2)
   for (let i = 0; i < cleaned.length; i += 2) {
@@ -138,7 +138,7 @@ export function hexDecode(str: string): string {
   try {
     return bytesToStr(bytes)
   } catch {
-    throw new Error("El hex es válido pero los bytes resultantes no son texto UTF-8 (¿datos binarios?)")
+    throw new Error("The hex is valid but the resulting bytes are not UTF-8 text (binary data?)")
   }
 }
 
@@ -166,10 +166,10 @@ export function unicodeUnescape(str: string): string {
   if (!str) return ""
   const VALID = /\\u(?:[0-9a-fA-F]{4}|\{[0-9a-fA-F]{1,6}\})/
   if (!VALID.test(str)) {
-    throw new Error("No se encontraron secuencias \\uXXXX válidas")
+    throw new Error("No valid \\uXXXX sequences found")
   }
   if (/\\u(?!([0-9a-fA-F]{4}|\{[0-9a-fA-F]{1,6}\}))/i.test(str)) {
-    throw new Error("Secuencia \\u incompleta o inválida (se esperan 4 dígitos hex o \\u{...})")
+    throw new Error("Incomplete or invalid \\u sequence (expected 4 hex digits or \\u{...})")
   }
   return str.replace(/\\u(?:([0-9a-fA-F]{4})|\{([0-9a-fA-F]{1,6})\})/gi, (_, h4, hBrace) =>
     h4 ? String.fromCharCode(parseInt(h4, 16)) : String.fromCodePoint(parseInt(hBrace, 16))
@@ -188,10 +188,10 @@ export function jsHexEscape(str: string): string {
 export function jsHexUnescape(str: string): string {
   if (!str) return ""
   if (!/\\x[0-9a-fA-F]{2}/i.test(str)) {
-    throw new Error("No se encontraron secuencias \\xHH válidas")
+    throw new Error("No valid \\xHH sequences found")
   }
   if (/\\x(?![0-9a-fA-F]{2})/i.test(str)) {
-    throw new Error("Secuencia \\x incompleta o inválida (se esperan 2 dígitos hex)")
+    throw new Error("Incomplete or invalid \\x sequence (expected 2 hex digits)")
   }
   const bytes: number[] = []
   str.replace(/\\x([0-9a-fA-F]{2})/gi, (_, h) => {
@@ -201,7 +201,7 @@ export function jsHexUnescape(str: string): string {
   try {
     return bytesToStr(new Uint8Array(bytes))
   } catch {
-    throw new Error("Los bytes decodificados no forman texto UTF-8 válido")
+    throw new Error("The decoded bytes do not form valid UTF-8 text")
   }
 }
 
@@ -219,7 +219,7 @@ export function base64UrlEncodeBytes(bytes: Uint8Array): string {
 
 export function base64UrlDecodeBytes(str: string): Uint8Array {
   const cleaned = str.trim().replace(/[\r\n\t ]+/g, "")
-  if (!cleaned) throw new Error("Entrada vacía")
+  if (!cleaned) throw new Error("Empty input")
   if (!/^[A-Za-z0-9_-]+$/.test(cleaned)) {
     throw new Error("Contiene caracteres fuera del alfabeto Base64URL (A-Z a-z 0-9 - _)")
   }
@@ -229,7 +229,7 @@ export function base64UrlDecodeBytes(str: string): Uint8Array {
   try {
     binary = atob(s)
   } catch {
-    throw new Error("No se pudo decodificar como Base64URL válido")
+    throw new Error("Could not decode as valid Base64URL")
   }
   return binaryStringToBytes(binary)
 }

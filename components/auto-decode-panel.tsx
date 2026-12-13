@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Copy, Check, RotateCcw, ChevronDown, ChevronUp, Sparkles } from "lucide-react"
 import type { AutoDecodeResult } from "@/lib/auto-decode"
 import { copyToClipboard } from "@/lib/clipboard-utils"
+import { useI18n } from "@/components/i18n-provider"
 
 interface AutoDecodePanelProps {
   result: AutoDecodeResult
@@ -25,6 +26,8 @@ function tryPrettyJson(text: string): string | null {
 }
 
 export function AutoDecodePanel({ result, onOpenJwt, onDecodeAgain }: AutoDecodePanelProps) {
+  const { lang } = useI18n()
+  const L = (en: string, es: string) => (lang === "es" ? es : en)
   const [showDetails, setShowDetails] = useState(false)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
 
@@ -52,7 +55,7 @@ export function AutoDecodePanel({ result, onOpenJwt, onDecodeAgain }: AutoDecode
           </div>
           <div className="p-2.5 bg-black/30 border border-cyan-500/20 rounded-lg">
             <span className="text-[10px] font-semibold text-cyan-400 uppercase tracking-wide">Signature</span>
-            <p className="text-xs font-mono text-cyan-300 break-all mt-0.5">{signature || "(vacía)"}</p>
+            <p className="text-xs font-mono text-cyan-300 break-all mt-0.5">{signature || L("(empty)", "(vacía)")}</p>
           </div>
         </div>
         <button
@@ -82,8 +85,8 @@ export function AutoDecodePanel({ result, onOpenJwt, onDecodeAgain }: AutoDecode
         </p>
         <p className="text-xs text-orange-400/80">
           {result.hashAlgo
-            ? <>La longitud ({result.final.trim().length} caracteres hex) coincide con <span className="font-mono">{result.hashAlgo}</span>. Es una función de una sola vía — no se intenta "decodificar".</>
-            : 'Esta cadena tiene la forma de un hash de una sola vía (o datos hex sin texto legible detrás) — no se intenta "decodificar".'}
+            ? <>{L("The length", "La longitud")} ({result.final.trim().length} {L("hex characters", "caracteres hex")}) {L("matches", "coincide con")} <span className="font-mono">{result.hashAlgo}</span>. {L('It is a one-way function — decoding is not attempted.', 'Es una función de una sola vía — no se intenta "decodificar".')}</>
+            : L('This string looks like a one-way hash (or hex data with no readable text behind it) — decoding is not attempted.', 'Esta cadena tiene la forma de un hash de una sola vía (o datos hex sin texto legible detrás) — no se intenta "decodificar".')}
         </p>
         <pre className="p-3 bg-black/40 border border-white/10 rounded-lg text-xs font-mono text-orange-200 break-all whitespace-pre-wrap">{result.final}</pre>
       </div>
@@ -105,7 +108,7 @@ export function AutoDecodePanel({ result, onOpenJwt, onDecodeAgain }: AutoDecode
             {copiedKey === "final" ? <Check className="h-4 w-4 text-green-400" /> : <Copy className="h-4 w-4 text-gray-400" />}
           </Button>
         </div>
-        {result.isJson && <p className="mt-1 text-[11px] text-gray-500">JSON válido — formateado para lectura (el valor copiado es el original).</p>}
+        {result.isJson && <p className="mt-1 text-[11px] text-gray-500">{L("Valid JSON — formatted for reading (the copied value is the original).", "JSON válido — formateado para lectura (el valor copiado es el original).")}</p>}
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-gray-400">

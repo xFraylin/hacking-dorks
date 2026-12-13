@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Copy, Check, ExternalLink, Search, Sparkles, Shield, Zap, Target, Eye, Lock, AlertTriangle, Database, Code, FileText, Globe, Github, Linkedin, Video, Bug, Wrench, Download, Terminal, Key, Hash, List, ShoppingBag, Mail, Cloud, Star, Filter, History, Trash2, X, Upload } from "lucide-react"
+import { Copy, Check, ExternalLink, Search, Sparkles, Shield, Zap, Target, Eye, Lock, AlertTriangle, Database, Code, FileText, Globe, Github, Linkedin, Video, Bug, Wrench, Download, Terminal, Key, Hash, List, ShoppingBag, Mail, Cloud, Star, Filter, History, Trash2, Upload } from "lucide-react"
 import { sqlInjectionDorks, cctvDorks, lfiDorks, sensitiveDataDorks } from "@/components/dork-data/wordlist-categories"
 import { allPayloadCategories, xssExploitSections, type PayloadCategory } from "@/components/payload-data/attack-payloads"
 import { useI18n } from "@/components/i18n-provider"
@@ -13,7 +13,7 @@ import { LanguageToggle } from "@/components/language-toggle"
 import { WhatsNew } from "@/components/whats-new"
 import { GlobalSearch, type GlobalSearchItem } from "@/components/global-search"
 import { loc, isNew, isUpdated, CONTENT_UPDATED, type LocalizedString } from "@/lib/i18n/types"
-import { PAYLOAD_DESC_EN, DORK_EN } from "@/lib/i18n/content"
+import { PAYLOAD_DESC_EN, DORK_EN, XSS_DESC_EN, XSS_SECTION_TITLE_EN } from "@/lib/i18n/content"
 import { useFavorites, favKey } from "@/hooks/use-favorites"
 import { useSearchHistory } from "@/hooks/use-search-history"
 import { JwtEditor } from "@/components/jwt-editor"
@@ -2774,6 +2774,8 @@ export function GoogleDorksGenerator() {
     const key = typeof c.title === "string" ? c.title : loc(c.title, "es")
     return lang === "en" ? (DORK_EN[key]?.description ?? c.description) : c.description
   }
+  const xssSectionTitle = (title: string) => (lang === "en" ? (XSS_SECTION_TITLE_EN[title] ?? title) : title)
+  const xssDesc = (name: string, description: string) => (lang === "en" ? (XSS_DESC_EN[name] ?? description) : description)
   const payCatId = (c: PayloadCategory) => c.id ?? slugify(typeof c.title === "string" ? c.title : loc(c.title, "en"))
   const dorkCatId = (c: DorkCategory) => c.id ?? slugify(typeof c.title === "string" ? c.title : loc(c.title, "en"))
 
@@ -2905,7 +2907,7 @@ export function GoogleDorksGenerator() {
       }
       setEncOutput(result)
     } catch (e: any) {
-      setEncOutput(`⚠ Error: ${e?.message ?? "input inválido para esta operación"}`)
+      setEncOutput(`⚠ Error: ${e?.message ?? (lang === "es" ? "input inválido para esta operación" : "invalid input for this operation")}`)
     }
   }
 
@@ -3019,8 +3021,8 @@ export function GoogleDorksGenerator() {
     if (/^[A-Za-z0-9+/]{27}=$/.test(s))             results.push("MD5 Base64")
     if (/^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/.test(s)) results.push("JWT (JSON Web Token)")
     if (/^[A-Za-z0-9+/]+=*$/.test(s) && s.length % 4 === 0 && results.length === 0)
-      results.push("Base64 genérico")
-    if (results.length === 0) results.push("Tipo desconocido — posible hash personalizado o encoded")
+      results.push(lang === "es" ? "Base64 genérico" : "Generic Base64")
+    if (results.length === 0) results.push(lang === "es" ? "Tipo desconocido — posible hash personalizado o codificado" : "Unknown type — possibly a custom hash or encoded data")
     return results
   }
 
@@ -3150,15 +3152,13 @@ export function GoogleDorksGenerator() {
           </h1>
 
           <p className="text-xl text-gray-300 mb-12 max-w-3xl mx-auto leading-relaxed">
-            Discover vulnerabilities, exposed data, and security misconfigurations with 
-            <span className="text-cyan-400 font-semibold"> advanced search queries</span> and 
-            <span className="text-purple-400 font-semibold"> automated reconnaissance</span>
+            {t("hero.lead")}
           </p>
 
           {/* Author credits */}
           <div className="flex items-center justify-center gap-6 mb-12">
             <div className="flex items-center gap-3 text-gray-400">
-              <span>Created by</span>
+              <span>{t("credits.createdBy")}</span>
               <a 
                 href="https://github.com/xFraylin" 
                 target="_blank" 
@@ -3180,7 +3180,7 @@ export function GoogleDorksGenerator() {
             </div>
             <div className="w-px h-6 bg-gray-600"></div>
             <div className="flex items-center gap-3 text-gray-400">
-              <span>Credits to</span>
+              <span>{t("credits.creditsTo")}</span>
               <a 
                 href="https://www.exploit-db.com/" 
                 target="_blank" 
@@ -3294,7 +3294,7 @@ export function GoogleDorksGenerator() {
                           ? "bg-cyan-500/20 border-cyan-400/40 text-cyan-300"
                           : "bg-white/10 border-white/20 text-gray-300 hover:text-white hover:bg-white/20"
                       }`}
-                      title="Seleccionar TLD de país"
+                      title={t("dorks.tldPicker")}
                     >
                       <Globe className="h-4 w-4" />
                       TLD{selectedTlds.length > 0 && <span className="bg-cyan-500 text-white rounded-full px-1.5 py-0.5 text-[10px] ml-0.5">{selectedTlds.length}</span>}
@@ -3304,7 +3304,7 @@ export function GoogleDorksGenerator() {
                       className="bg-gradient-to-r from-purple-500 to-cyan-500 hover:from-purple-600 hover:to-cyan-600 text-white font-semibold px-4 py-2 rounded-lg shadow-lg hover:shadow-xl transition-all hover:scale-105"
                     >
                       <Zap className="h-4 w-4 mr-2" />
-                      Open All
+                      {t("dorks.openAll")}
                     </Button>
                   </div>
                 </div>
@@ -3331,7 +3331,7 @@ export function GoogleDorksGenerator() {
                     <div className="px-4 py-3 border-b border-white/10">
                       <input
                         type="text"
-                        placeholder="Buscar país o extensión..."
+                        placeholder={t("dorks.tldSearch")}
                         value={tldSearch}
                         onChange={(e) => setTldSearch(e.target.value)}
                         autoFocus
@@ -3393,7 +3393,7 @@ export function GoogleDorksGenerator() {
                             onClick={() => setSelectedTlds([])}
                             className="text-xs text-gray-500 hover:text-red-400 transition-colors underline"
                           >
-                            limpiar
+                            {t("common.clear")}
                           </button>
                         )}
                       </div>
@@ -3409,7 +3409,7 @@ export function GoogleDorksGenerator() {
                         }}
                         className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-gradient-to-r from-cyan-500 to-purple-500 text-white hover:from-cyan-600 hover:to-purple-600 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
                       >
-                        Aplicar TLDs
+                        {t("dorks.applyTlds")}
                       </button>
                     </div>
                   </div>
@@ -3851,7 +3851,7 @@ export function GoogleDorksGenerator() {
               <CardContent className="space-y-4">
                 <textarea
                   rows={4}
-                  placeholder="Pega aquí el texto a codificar / decodificar..."
+                  placeholder={t("tools.encoderPlaceholder")}
                   value={encInput}
                   onChange={(e) => setEncInput(e.target.value)}
                   className="w-full p-4 bg-black/30 border border-white/10 rounded-xl text-sm font-mono text-white placeholder-gray-600 focus:outline-none focus:border-emerald-400/50 resize-none"
@@ -3901,7 +3901,7 @@ export function GoogleDorksGenerator() {
 
                 {/* No sé qué encoding tiene esto — sección aparte, opcional, no interfiere con lo de arriba. */}
                 <div className="pt-3 border-t border-white/10 space-y-2">
-                  <p className="text-[11px] text-gray-500">¿No sabes qué codificación tiene el texto? Prueba a que la herramienta lo adivine:</p>
+                  <p className="text-[11px] text-gray-500">{t("tools.autoGuessPrompt")}</p>
                   <div className="flex items-center gap-2">
                     <button
                       onClick={runAutoDecode}
@@ -3911,7 +3911,7 @@ export function GoogleDorksGenerator() {
                     </button>
                     <button
                       onClick={() => setAutoAnalyze((v) => !v)}
-                      title="Si lo activas, analiza solo mientras escribes (300ms después de dejar de teclear). Desactivado, solo corre cuando pulsas Auto Decode."
+                      title={t("tools.autoAnalyzeTip")}
                       className={`flex-shrink-0 px-3 py-2 text-xs font-semibold rounded-lg border transition-all whitespace-nowrap ${
                         autoAnalyze
                           ? "bg-fuchsia-500/15 border-fuchsia-500/30 text-fuchsia-300"
@@ -3938,7 +3938,7 @@ export function GoogleDorksGenerator() {
                   </div>
                 </div>
                 <CardTitle className="text-white text-xl font-bold">Reverse Shell Generator</CardTitle>
-                <p className="text-gray-400 text-sm">Configura LHOST, LPORT y tipo de shell. Copia y pega en el target.</p>
+                <p className="text-gray-400 text-sm">{t("tools.revshellDesc")}</p>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -4011,13 +4011,13 @@ export function GoogleDorksGenerator() {
                   </div>
                 </div>
                 <CardTitle className="text-white text-xl font-bold">Hash Identifier</CardTitle>
-                <p className="text-gray-400 text-sm">Identifica el tipo de hash: MD5, SHA-1/256/512, bcrypt, NTLM, JWT y más — y prueba a crackearlo por diccionario</p>
+                <p className="text-gray-400 text-sm">{t("tools.hashDesc")}</p>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex gap-2">
                   <input
                     type="text"
-                    placeholder="Pega el hash aquí..."
+                    placeholder={t("tools.hashPlaceholder")}
                     value={hashInput}
                     onChange={(e) => {
                       setHashInput(e.target.value)
@@ -4045,7 +4045,7 @@ export function GoogleDorksGenerator() {
                   <div className="pt-3 border-t border-white/10 space-y-2.5">
                     <div className="flex items-center justify-between gap-3 flex-wrap">
                       <p className="text-[11px] text-gray-500">
-                        Dictionary attack (MD4 / MD5 / SHA-1 / 256 / 384 / 512) — 100% local, sin conexión externa
+                        {t("tools.crackDesc")}
                       </p>
                       <button
                         onClick={runCrack}
@@ -4053,7 +4053,7 @@ export function GoogleDorksGenerator() {
                         className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 hover:border-blue-500/40 text-blue-300 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <Key className="h-3.5 w-3.5" />
-                        {crackState === "cracking" ? "Crackeando..." : "Crack hash"}
+                        {crackState === "cracking" ? t("tools.cracking") : t("tools.crackRun")}
                       </button>
                     </div>
                     {crackState === "found" && crackResult && (
@@ -4069,12 +4069,12 @@ export function GoogleDorksGenerator() {
                       <div className="flex items-center gap-2 px-3 py-2.5 bg-amber-500/10 border border-amber-500/25 rounded-lg">
                         <AlertTriangle className="h-4 w-4 text-amber-400 flex-shrink-0" />
                         <span className="text-sm text-amber-300">
-                          Sin coincidencia en la wordlist local ({crackMeta.attempts.toLocaleString()} intentos — {crackMeta.algos.join(" / ")})
+                          {t("tools.crackNoMatch")} ({crackMeta.attempts.toLocaleString()} {t("tools.crackAttempts")} — {crackMeta.algos.join(" / ")})
                         </span>
                       </div>
                     )}
                     {crackState === "not-found" && crackMeta && crackMeta.algos.length === 0 && (
-                      <p className="text-[11px] text-gray-600">La longitud del hash no coincide con MD4/MD5/SHA-1/256/384/512 — no se intentó crackear.</p>
+                      <p className="text-[11px] text-gray-600">{t("tools.crackLenMismatch")}</p>
                     )}
                   </div>
                 )}
@@ -4094,7 +4094,7 @@ export function GoogleDorksGenerator() {
                   </div>
                 </div>
                 <CardTitle className="text-white text-xl font-bold">Subdomain Wordlist Generator</CardTitle>
-                <p className="text-gray-400 text-sm">Genera una wordlist de subdominios comunes para usar con ffuf, gobuster o amass</p>
+                <p className="text-gray-400 text-sm">{t("tools.subdomainDesc")}</p>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex gap-2">
@@ -4107,7 +4107,7 @@ export function GoogleDorksGenerator() {
                   />
                   <button onClick={generateSubdomains}
                     className="px-5 py-3 bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600 text-white font-semibold rounded-xl transition-all text-sm whitespace-nowrap">
-                    Generar
+                    {t("common.generate")}
                   </button>
                 </div>
                 {subList.length > 0 && (
@@ -4151,7 +4151,7 @@ export function GoogleDorksGenerator() {
             {/* Attacker URL input */}
             <div className="flex items-center gap-3 p-4 bg-white/5 border border-red-500/20 rounded-xl">
               <Target className="h-4 w-4 text-red-400 flex-shrink-0" />
-              <span className="text-xs font-semibold text-red-400 flex-shrink-0">Tu servidor</span>
+              <span className="text-xs font-semibold text-red-400 flex-shrink-0">{t("xss.yourServer")}</span>
               <input
                 type="text"
                 placeholder="xyz.burpcollaborator.net  ·  tu-vps.com  ·  abc.oast.fun"
@@ -4160,7 +4160,7 @@ export function GoogleDorksGenerator() {
                 className="flex-1 px-3 py-1.5 bg-black/30 border border-white/10 rounded-lg text-sm font-mono text-white placeholder-gray-600 focus:outline-none focus:border-red-400/50"
               />
               {attackerUrl.trim() && (
-                <span className="text-[11px] font-semibold text-green-400 flex-shrink-0">✓ activo</span>
+                <span className="text-[11px] font-semibold text-green-400 flex-shrink-0">{t("xss.active")}</span>
               )}
             </div>
             <div className="flex flex-wrap gap-2">
@@ -4174,7 +4174,7 @@ export function GoogleDorksGenerator() {
                       : "bg-white/5 text-gray-400 border-white/10 hover:border-red-500/30 hover:text-red-300"
                   }`}
                 >
-                  {section.title}
+                  {xssSectionTitle(section.title)}
                 </button>
               ))}
             </div>
@@ -4188,7 +4188,7 @@ export function GoogleDorksGenerator() {
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-semibold text-white">{entry.name}</p>
-                          <p className="text-xs text-gray-400 mt-0.5">{entry.description}</p>
+                          <p className="text-xs text-gray-400 mt-0.5">{xssDesc(entry.name, entry.description)}</p>
                           {entry.tags && entry.tags.length > 0 && (
                             <div className="flex flex-wrap gap-1 mt-1.5">
                               {entry.tags.map(tag => {
@@ -4227,7 +4227,7 @@ export function GoogleDorksGenerator() {
         <div className="mt-20 text-center space-y-6">
           <div className="inline-flex items-center gap-3 px-6 py-3 bg-white/10 backdrop-blur-md border border-white/20 rounded-full shadow-lg">
             <Sparkles className="h-5 w-5 text-cyan-400" />
-            <span className="text-white font-semibold">Happy hunting! Remember to hack responsibly.</span>
+            <span className="text-white font-semibold">{t("footer.happyHunting")}</span>
             <Shield className="h-5 w-5 text-green-400" />
           </div>
           
@@ -4236,10 +4236,10 @@ export function GoogleDorksGenerator() {
             <div className="bg-red-500/10 border border-red-500/30 rounded-2xl p-6 backdrop-blur-md">
               <div className="flex items-center justify-center gap-3 mb-3">
                 <AlertTriangle className="h-6 w-6 text-red-400" />
-                <h3 className="text-lg font-bold text-red-400">Important Disclaimer</h3>
+                <h3 className="text-lg font-bold text-red-400">{t("footer.disclaimerTitle")}</h3>
               </div>
               <p className="text-red-300 text-sm leading-relaxed">
-                ⚠️ <strong>For educational and authorized security research only.</strong>
+                ⚠️ <strong>{t("footer.disclaimerBody")}</strong>
               </p>
             </div>
           </div>
